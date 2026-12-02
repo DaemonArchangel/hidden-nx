@@ -1,0 +1,51 @@
+# Hidden-NX development and handoff
+
+## 2026-12-02 — Phase 0: establish engine contract
+
+Project owner explicitly selected SENX as the engine. Hidden: Rebuild is the authoritative gameplay implementation; Beta 4b is the experiential reference. Target native AArch64 Horizon OS/Atmosphère on Switch OLED, stock clocks, with a 60 FPS engineering target (not a measurement). Keep desktop builds as reference. No Android or Linux runtime requirement.
+
+### Baseline
+
+- Fork baseline: 2189bf47883ad22be35b006ededb463dd51babbb (Hidden: Rebuild 1.0.5.0).
+- Upstream: https://github.com/phit/hidden-2013
+- SENX developer thread: https://gbatemp.net/threads/source-engine-2017-nillusr-native-port-in-progress.683273/
+- SENX developer reports separate client/server NROs, HL2MP support, Mesa rendering and existing stutter. The thread lists 1.7.3 stable; actual runtime revision and package layout must be recorded from the test installation. A planned mod launcher does not establish support for arbitrary native game modules.
+- Full SENX source, matching headers, module build/link recipe and redistribution permission have not been verified. Keep runtime external and do not publish engine binaries or original game assets. Engine selection is not contingent on a public distribution decision.
+
+### Verified fork layout
+
+- src/game/client/client_hidden.vpc includes client_base.vpc and defines HL2MP, HIDDEN, HL2_CLIENT_DLL, NEXT_BOT.
+- src/game/server/server_hidden.vpc includes server_base.vpc and nav_mesh.vpc and defines HL2MP, HIDDEN, HL2_DLL, NEXT_BOT.
+- src/game/{client,server,shared}/hidden contains reconstructed logic; don't rewrite it unless required by a demonstrated incompatibility.
+- src/public/cdll_int.h: VClient017, VEngineClient014.
+- src/public/eiface.h: ServerGameDLL012, ServerGameClients005.
+- These are SDK-side names, NOT confirmed SENX names. Equal names alone do not establish vtable layouts, struct packing, calling convention, ownership or allocator compatibility.
+- game/hidden2013/gameinfo.txt: SteamAppId 243750; mod/custom overrides, gamebin bin, legacy or ../hidden, then HL2MP/HL2/platform content. Original 2006 DLLs are intentionally not mounted as gamebin. Preserve precedence; adapt paths only against actual SENX loader behavior.
+- README.md confirms Beta 4b content is external. Desktop Linux/Windows outputs are not loadable Horizon modules. Windows compiles custom shaders; Linux uses packaged shader bytecode.
+- Existing desktop workflow .github/workflows/build.yml stays unchanged.
+
+### Bring-up gates (all pending)
+
+| Gate | Test | Evidence / acceptance |
+|---|---|---|
+| G0 | Establish SENX baseline | Runtime version, NRO inventory, SHA-256, full-memory title launch; stock HL2DM map loads and exits |
+| G1 | Obtain module development contract | Matching headers and build/link/loader recipe or developer documentation; compare interfaces, data layout, symbol resolution, C++ runtime, allocators, TLS and initialization |
+| G2 | Rebuild unmodified HL2MP module baseline | Native client/server pair loads, returns requested interfaces, initializes and shuts down cleanly |
+| G3 | Hidden compilation | Derive source lists from VPC, adapt platform and dependencies, retain ELF/map/symbols; no broad stubs for gameplay or unsafe interface casts |
+| G4 | Hidden module smoke | Client/server factories, filesystem mounts, map loading, player spawn; no crashes or missing critical assets |
+| G5 | Local gameplay | Complete bot round, test both roles, movement, combat, physics, HUD, audio and camouflage against PC |
+| G6 | Shader parity | Verify custom material names, shader profile support, framebuffer sampling, lighting and concealment; no competitive visibility regressions |
+| G7 | Networking | LAN first; test matched-version dedicated server before PC interoperability; no assumption of VAC or Steam auth compatibility |
+| G8 | Optimization and polish | Stock clock frame pacing, memory headroom, controls/gyro, dock/handheld behavior |
+
+### Instrumentation design
+
+Record runtime and module hashes, git revision, mode, resolution, map, player/bot counts, clock configuration and build flags. Log startup milestones and interface requests; preserve fatal error text and module-relative PCs with matching symbol files. Once frame hooks exist collect frame time, client prediction, server tick, physics, bots, render submission, GPU timing where available, present/wait and memory high-water marks. Use buffered logging, per-stage counters and percentile frame times (p50/p95/p99), not average FPS alone. Avoid per-frame SD writes and measure profiling overhead. No timings are available yet.
+
+### Initial hardware test
+
+Use your existing SENX installation and legitimately acquired HL2DM content. Launch in full-memory title mode, not applet mode. Start a stock HL2DM map (e.g. dm_lockdown if installed), play for 60 seconds and exit. Record version, launch success, map, any stutters or errors, and available logs. Run the read-only inventory tool on the extracted SENX directory (Windows: py -3 tools/nx/inventory_senx.py "D:\\path\\to\\SENX" > senx-inventory.json). Return the JSON and relevant logs, not credentials or game binaries. Tool reports relative NRO names, hashes, header metadata, and gameinfo.txt locations; it does not establish ABI compatibility. Do not modify the working SENX installation yet.
+
+### Next implementation step
+
+Once G0 and the module contract are available, create a separate Switch build pipeline with devkitA64/libnx or the verified SENX-required toolchain, pinned dependencies, native module build, symbol artifacts, and explicit checks for target architecture and unresolved symbols. Do not claim a buildable game, a passing CI or hardware validation before actual evidence. No engine changes are made in Phase 0.
