@@ -1,5 +1,29 @@
 # Hidden-NX development and handoff
 
+## 2026-12-02 — Engine decision reopened (current)
+
+SENX is retired as the preferred engine after the owner reported a failed gameinfo.txt startup, German-only experience and closed source. No working SENX baseline was established. The earlier SENX-specific instructions below are historical, not active tasks.
+
+Proposed replacement: Source-NX, a native Horizon engine port, separate from Hidden-NX. This is a feasibility effort, not a guarantee of a playable port. Strongest technical candidate is nillerusr/source-engine (ARM/64-bit, Waf), whose provenance is leaked Valve code; public access does not grant redistribution rights. Do not mirror or distribute that engine or game assets without appropriate permission. A licensed runtime or authorized source is needed for a distributable release. The official Valve SDK is game code, not the complete engine. Existing NaGaa95/hl2_nx and css_nx ARM64 Android-library wrappers are platform references, not our intended runtime.
+
+References:
+- https://github.com/nillerusr/source-engine
+- https://github.com/NaGaa95/css_nx
+- https://github.com/NaGaa95/hl2_nx
+- https://github.com/ValveSoftware/source-sdk-2013
+
+Proposed gates, all unverified:
+1. Establish authorized engine input, pin revision and dependency manifest; prove a reproducible desktop baseline. Audit platform branches, physics dependencies and 64-bit assumptions.
+2. Independent devkitA64/libnx platform probe: filesystem, timer, threads, sockets, SDL2 controller/audio, Mesa GL context and present, logging, symbol artifacts. CI plus full-memory Switch OLED hardware test.
+3. Port engine tier0/tier1, filesystem and module/interface registry. Prefer static registration with named per-module factories for first bring-up where practical; audit globals, allocator boundaries, symbol collisions and initialization before committing to this architecture.
+4. Render a stock map with matching content, then stock HL2MP client/server listen-server gameplay. Validate physics, model animation, audio and LAN. No claim of support until tested.
+5. Port Hidden code against matching engine interfaces; preserve game rules and compare desktop behavior. Audit SDK interface versions and complete vtables, not only interface strings.
+6. Complete both roles in local bot matches, validate camouflage/refraction and gameplay physics, then LAN multiplayer. Profile stock clocks, target 60 FPS but do not promise it.
+
+First independent engine milestone: boot a native NRO with deterministic diagnostics, followed by engine initialization and stock map load. Do not ask the owner to troubleshoot SENX further. Keep existing Hidden: Rebuild code and desktop CI unchanged. No replacement engine has been imported, built, or tested. Separate engine repository is proposed, not created.
+
+---
+
 ## 2026-12-02 — Phase 0: establish engine contract
 
 Project owner explicitly selected SENX as the engine. Hidden: Rebuild is the authoritative gameplay implementation; Beta 4b is the experiential reference. Target native AArch64 Horizon OS/Atmosphère on Switch OLED, stock clocks, with a 60 FPS engineering target (not a measurement). Keep desktop builds as reference. No Android or Linux runtime requirement.
