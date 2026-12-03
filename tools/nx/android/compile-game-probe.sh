@@ -113,6 +113,15 @@ print(report.read_text(), end="")
 if not any(row.startswith("public/mathlib/vector4d.h:") for row in rows):
     raise SystemExit("expected vector4d SSE include not found")
 PY
+# Apply only support-library fixes; all modified SDK sources are restored.
+if [[ "$coverage" == support ]]; then
+  python3 "$root/tools/nx/android/support/overlay.py" "$src" "$up/original" "$side"
+  if [[ "$side" == tier1 ]]; then
+    # Host regression exercises the same header compiled into Tier1 below.
+    c++ -std=c++17 -Wall -Wextra -Werror "$root/tools/nx/android/support/test-ucs2.cpp" -o "$up/test-ucs2"
+    "$up/test-ucs2" | tee "$out/ucs2-regression.txt"
+  fi
+fi
 set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowing -ferror-limit=40 \
   -DPLATFORM_64BITS=1 -DLINUX=1 -D_LINUX=1 -DPOSIX=1 -D_POSIX=1 -DGNUC=1 -DCOMPILER_GCC=1 \
   -DNDEBUG -DHL2MP -DHIDDEN -DNEXT_BOT -DVECTOR -DINCLUDED_STEAM2_USERID_STRUCTS \
@@ -129,7 +138,7 @@ tier1|mathlib|vgui_controls|matsys_controls|datatables)
   for arg in "$@"; do
     case "$arg" in -DHL2MP|-DHIDDEN|-DNEXT_BOT|-DVECTOR|-DINCLUDED_STEAM2_USERID_STRUCTS|-DVERSION_SAFE_STEAM_API_INTERFACES) ;; *) args+=("$arg");; esac
   done
-  set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
+  set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$root/tools/nx/android/support" -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
   if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
   units="$(cat "$root/tools/nx/android/support/$side.txt")"
   test -n "$units"

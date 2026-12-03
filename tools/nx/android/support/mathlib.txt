@@ -5,7 +5,6 @@ mathlib/mathlib_base.cpp
 mathlib/powsse.cpp
 mathlib/sparse_convolution_noise.cpp
 mathlib/sseconst.cpp
-mathlib/sse.cpp
 mathlib/ssenoise.cpp
 mathlib/3dnow.cpp
 mathlib/anorms.cpp
