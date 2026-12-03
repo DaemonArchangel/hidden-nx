@@ -86,7 +86,7 @@ import pathlib, re, shutil, sys
 root, backup, report = map(pathlib.Path, sys.argv[1:])
 pattern = re.compile(r'^([ \t]*#[ \t]*include[ \t]+)[<"](mmintrin|xmmintrin|emmintrin|pmmintrin|tmmintrin|smmintrin|nmmintrin|wmmintrin)\.h[>"]([ \t]*(?://[^\n]*)?)$', re.M)
 rows = []
-for directory in ("public", "common", "game"):
+for directory in ("public", "common", "game", "tier1", "mathlib", "vgui2"):
     for path in sorted((root / directory).rglob("*")):
         if not path.is_file() or path.suffix.lower() not in (".h", ".hpp", ".inl", ".c", ".cpp", ".cc"):
             continue
@@ -122,6 +122,19 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
+tier1|mathlib|vgui_controls|matsys_controls|datatables)
+  [[ "$coverage" == support ]]
+  # Support libraries are built without client/server game-specific defines.
+  args=()
+  for arg in "$@"; do
+    case "$arg" in -DHL2MP|-DHIDDEN|-DNEXT_BOT|-DVECTOR|-DINCLUDED_STEAM2_USERID_STRUCTS|-DVERSION_SAFE_STEAM_API_INTERFACES) ;; *) args+=("$arg");; esac
+  done
+  set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
+  if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
+  units="$(cat "$root/tools/nx/android/support/$side.txt")"
+  test -n "$units"
+  printf '%s\n' $units > "$out/support-source-list.txt"
+  ;;
 client)
   set -- "$@" -DCLIENT_DLL -DHL2_CLIENT_DLL -DNO_STRING_T \
     -I"$src/game/client" -I"$src/game/client/hidden" -I"$src/game/client/hl2" -I"$src/game/client/hl2/elements" \
@@ -150,7 +163,7 @@ if [[ "$coverage" == full ]]; then
     done
     set -- "$@" -I"$out/generated"
   fi
-elif [[ "$coverage" != probe ]]; then
+elif [[ "$coverage" != probe && "$coverage" != support ]]; then
   exit 2
 fi
 printf '%s\n' "$@" > "$out/flags.txt"
@@ -158,7 +171,17 @@ printf 'source\tresult\n' > "$out/summary.tsv"
 failed=0
 for unit in $units; do
   name="${unit//\//__}"
-  if "$cc" "$@" -c "$src/$unit" -o "$out/objects/$name.o" > "$out/$name.log" 2>&1 &&
+  compiler="$cc"
+  flags=("$@")
+  if [[ "$unit" == *.c ]]; then
+    compiler="$bin/aarch64-linux-android24-clang"
+    flags=()
+    for arg in "$@"; do
+      case "$arg" in -std=gnu++17|-Wno-narrowing) ;; *) flags+=("$arg");; esac
+    done
+    flags+=(-std=gnu11)
+  fi
+  if "$compiler" "${flags[@]}" -c "$src/$unit" -o "$out/objects/$name.o" > "$out/$name.log" 2>&1 &&
      "$bin/llvm-readelf" -h "$out/objects/$name.o" >> "$out/$name.log" &&
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
@@ -172,4 +195,11 @@ for unit in $units; do
   fi
 done
 cat "$out/summary.tsv"
+if [[ "$coverage" == support && "$failed" == 0 ]]; then
+  "$bin/llvm-ar" rcs "$out/lib$side.a" "$out"/objects/*.o
+  "$bin/llvm-ar" t "$out/lib$side.a" > "$out/archive-members.txt"
+  "$bin/llvm-nm" --defined-only --extern-only "$out/lib$side.a" > "$out/archive-definitions.txt"
+  "$bin/llvm-nm" --undefined-only "$out/lib$side.a" > "$out/archive-references.txt"
+  test "$(wc -l < "$out/archive-members.txt")" = "$(wc -l < "$out/support-source-list.txt")"
+fi
 exit "$failed"

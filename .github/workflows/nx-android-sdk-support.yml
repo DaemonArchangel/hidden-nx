@@ -1,0 +1,57 @@
+name: Hidden-NX Android ARM64 SDK support libraries
+on:
+  push:
+    branches: [nx-android-compat]
+    paths:
+      - '.github/workflows/nx-android-sdk-support.yml'
+      - 'tools/nx/android/support/**'
+      - 'tools/nx/android/compile-game-probe.sh'
+      - 'src/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [tier1, mathlib, vgui_controls, matsys_controls, datatables]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select pinned Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          ndk="$sdk/ndk/27.2.12479018"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" ]]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+          fi
+          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - name: Compile actual SDK support sources
+        shell: bash
+        run: |
+          bash -n tools/nx/android/compile-game-probe.sh
+          bash tools/nx/android/compile-game-probe.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/game-diagnostics" support
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-support-${{ matrix.side }}-diagnostics
+          path: |
+            game-diagnostics/*.txt
+            game-diagnostics/*.log
+            game-diagnostics/*.tsv
+          if-no-files-found: warn
+
+      - name: Upload complete support archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-support-${{ matrix.side }}-archive
+          path: game-diagnostics/lib${{ matrix.side }}.a
+          if-no-files-found: error
+          retention-days: 2
