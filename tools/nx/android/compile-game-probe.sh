@@ -54,9 +54,16 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
   done < "$contract"
   : > "$out/donor-source-sha256.txt"
   while IFS= read -r rel; do
-    test -f "$up/engine/$rel"
-    test ! -e "$src/$rel" # Do not silently override an existing Hidden source.
-    sha256sum "$up/engine/$rel" >> "$out/donor-source-sha256.txt"
+    if [[ "$side" == donor_tier2 && "$rel" == public/materialsystem/MaterialSystemUtil.cpp ]]; then
+      # Explicit local exception: preserve Hidden's existing implementation.
+      test -f "$src/$rel" || { echo "Missing required local source: $rel"; exit 1; }
+      printf 'local %s %s\n' "$(git hash-object "$src/$rel")" "$rel" >> "$out/donor-source-sha256.txt"
+      echo "Using Hidden local source: $rel"
+    else
+      test -f "$up/engine/$rel" || { echo "Missing pinned donor source: $rel"; exit 1; }
+      test ! -e "$src/$rel" || { echo "Unexpected local/donor source overlap: $rel"; exit 1; }
+      sha256sum "$up/engine/$rel" >> "$out/donor-source-sha256.txt"
+    fi
   done < "$manifest"
 fi
 python3 - "$header" <<'PY'
@@ -256,7 +263,9 @@ for unit in $units; do
   fi
   source="$src/$unit"
   if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
-    source="$up/engine/$unit"
+    if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]]; then
+      source="$up/engine/$unit"
+    fi
   fi
   if "$compiler" "${flags[@]}" -c "$source" -o "$out/objects/$name.o" > "$out/$name.log" 2>&1 &&
      "$bin/llvm-readelf" -h "$out/objects/$name.o" >> "$out/$name.log" &&
