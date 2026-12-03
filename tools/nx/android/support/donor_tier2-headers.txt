@@ -1,0 +1,7 @@
+public/tier2/tier2.h
+public/tier2/beamsegdraw.h
+public/tier2/fileutils.h
+public/tier2/meshutils.h
+public/tier2/camerautils.h
+public/tier2/renderutils.h
+public/materialsystem/MaterialSystemUtil.h

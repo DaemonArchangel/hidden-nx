@@ -1,0 +1,7 @@
+tier2/tier2.cpp
+tier2/beamsegdraw.cpp
+tier2/fileutils.cpp
+tier2/meshutils.cpp
+tier2/camerautils.cpp
+tier2/renderutils.cpp
+public/materialsystem/MaterialSystemUtil.cpp

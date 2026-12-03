@@ -30,12 +30,35 @@ trap cleanup EXIT
 git init "$up/engine"
 git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine.git
 git -C "$up/engine" sparse-checkout init --no-cone
-git -C "$up/engine" sparse-checkout set --no-cone /common/sse2neon.h
+# Donor archive lanes fetch only reviewed source paths and public contract
+# headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
+  [[ "$coverage" == support ]]
+  manifest="$root/tools/nx/android/support/$side.txt"
+  contract="$root/tools/nx/android/support/$side-headers.txt"
+  { printf '/common/sse2neon.h\n'; sed 's|^|/|' "$manifest" "$contract"; } |
+    git -C "$up/engine" sparse-checkout set --no-cone --stdin
+else
+  git -C "$up/engine" sparse-checkout set --no-cone /common/sse2neon.h
+fi
 git -C "$up/engine" fetch --depth=1 --filter=blob:none origin 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
+  : > "$out/donor-header-contract.txt"
+  while IFS= read -r rel; do
+    cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
+    printf '%s %s\n' "$(git hash-object "$src/$rel")" "$rel" >> "$out/donor-header-contract.txt"
+  done < "$contract"
+  : > "$out/donor-source-sha256.txt"
+  while IFS= read -r rel; do
+    test -f "$up/engine/$rel"
+    test ! -e "$src/$rel" # Do not silently override an existing Hidden source.
+    sha256sum "$up/engine/$rel" >> "$out/donor-source-sha256.txt"
+  done < "$manifest"
+fi
 python3 - "$header" <<'PY'
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
@@ -168,7 +191,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -231,7 +254,11 @@ for unit in $units; do
     done
     flags+=(-std=gnu11)
   fi
-  if "$compiler" "${flags[@]}" -c "$src/$unit" -o "$out/objects/$name.o" > "$out/$name.log" 2>&1 &&
+  source="$src/$unit"
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
+    source="$up/engine/$unit"
+  fi
+  if "$compiler" "${flags[@]}" -c "$source" -o "$out/objects/$name.o" > "$out/$name.log" 2>&1 &&
      "$bin/llvm-readelf" -h "$out/objects/$name.o" >> "$out/$name.log" &&
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"

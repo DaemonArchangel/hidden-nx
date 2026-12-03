@@ -65,3 +65,6 @@ The checked-in wrapper contract is names extracted from the pinned CS:S source, 
 
 
 At 838de41 the metadata comparison synthetic tests passed, full VPC coverage and both relocatable links remained green. New support archives compile the repository's four original choreography implementation units and client jigglebones.cpp (preserving client debug paths). They are linked lazily into the corresponding game modules. New CI pending; actual APK ABI inventory is still required for remaining engine/static SDK providers.
+
+
+At 7dd6aa3 all seven support archives compile and both support relocatable links pass; remaining raw names client 326 / server 230. The next diagnostic adds reviewed Tier2/Tier3 subsets from the already pinned Android Source donor. Primary public contract headers must match Hidden byte-for-byte; only explicit donor source paths are fetched and compiled against Hidden's SDK, with provenance hashes logged. Differing P4/MDL helper headers are deferred; runtime interface ABI is not established by header equality. The final strict link and actual APK ABI gate remain outstanding.
