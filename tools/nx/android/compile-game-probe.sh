@@ -168,7 +168,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -177,6 +177,10 @@ tier1|mathlib|vgui_controls|matsys_controls|datatables)
   done
   set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$root/tools/nx/android/support" -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
   if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
+  if [[ "$side" == jigglebones_client ]]; then
+    # Preserve the existing client debug controls as well as real simulation.
+    set -- "$@" -DCLIENT_DLL -DHL2_CLIENT_DLL -DNO_STRING_T -I"$src/game/client" -I"$src/game/client/hl2" -I"$src/game/client/hl2mp"
+  fi
   units="$(cat "$root/tools/nx/android/support/$side.txt")"
   test -n "$units"
   printf '%s\n' $units > "$out/support-source-list.txt"

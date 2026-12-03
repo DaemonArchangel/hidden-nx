@@ -77,8 +77,8 @@ PY
  # Verify actual same-run SDK archives before lazy extraction.
  # dt_recv/dt_send now compile with game side flags. Keep standalone
  # datatables as a compile regression, not a redundant link provider.
- libraries=(tier1 mathlib)
- if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls); fi
+ libraries=(tier1 mathlib choreoobjects)
+ if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls jigglebones_client); fi
  archives=()
  : > "$out/support-archive-sha256.txt"
  : > "$out/support-archive-definitions.txt"

@@ -62,3 +62,6 @@ At 9f218d3 full object coverage and both support relocatable links passed (537 c
     python tools/nx/android/compare-apk-abi.py android-abi.json --client hidden-link-client-diagnostics.zip --server hidden-link-server-diagnostics.zip --output abi-comparison.json
 
 The checked-in wrapper contract is names extracted from the pinned CS:S source, not a claim of implementation or loader compatibility. Baseline game modules excluded as providers; weak and versioned names reported explicitly. No actual APK needed in public CI for metadata comparison. No final shared-link or hardware success yet.
+
+
+At 838de41 the metadata comparison synthetic tests passed, full VPC coverage and both relocatable links remained green. New support archives compile the repository's four original choreography implementation units and client jigglebones.cpp (preserving client debug paths). They are linked lazily into the corresponding game modules. New CI pending; actual APK ABI inventory is still required for remaining engine/static SDK providers.
