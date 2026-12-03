@@ -88,3 +88,8 @@ Use your existing SENX installation and legitimately acquired HL2DM content. Lau
 ### Next implementation step
 
 Once G0 and the module contract are available, create a separate Switch build pipeline with devkitA64/libnx or the verified SENX-required toolchain, pinned dependencies, native module build, symbol artifacts, and explicit checks for target architecture and unresolved symbols. Do not claim a buildable game, a passing CI or hardware validation before actual evidence. No engine changes are made in Phase 0.
+
+
+## 2026-12-03 — Game/engine interface contract audit
+
+Audited actual headers at the existing Mellifera upstream pin while MaterialSystem CI runs. See [NX interface audit](tools/nx/INTERFACE_AUDIT.md) and reusable [audit script](tools/nx/audit_engine_interfaces.py). Confirmed server DLL 012 vs 010, server clients 005 vs 004, MaterialSystem 082 vs 081. Matching VClient017, VEngineClient014 and VFileSystem022 still have declaration differences. Mid-interface GetRenderBackend and missing filesystem write-protection methods are explicit blockers; no compatibility casts, version aliases or security no-ops. Raw declarations are not target-compiler ABI evidence. Native game modules remain unbuilt; desktop code unchanged.
