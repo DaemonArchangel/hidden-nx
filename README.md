@@ -12,6 +12,8 @@
 
 # Hidden: Rebuild
 
+> **Hidden-NX porting fork:** native Nintendo Switch development targets the separate [Mellifera Engine](https://github.com/DaemonArchangel/mellifera-engine) project. The desktop instructions below describe the original Hidden: Rebuild baseline; a playable Switch release is not yet available.
+
 [Hidden: Source](http://www.hidden-source.com) (Calibre Studios, Beta 4b), rebuilt on the
 current Source SDK 2013 Multiplayer with the original mod's content: the same game, on a maintained
 engine, with 64-bit Windows and Linux builds, native Linux dedicated servers, bots, and the popular

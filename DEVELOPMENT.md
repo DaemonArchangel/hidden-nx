@@ -1,6 +1,10 @@
 # Hidden-NX development and handoff
 
-## 2026-12-02 — Engine decision reopened (current)
+## Current engine direction — 2026-12-03
+
+Canonical game repository: https://github.com/DaemonArchangel/hidden-nx. Canonical native engine repository: https://github.com/DaemonArchangel/mellifera-engine (formerly Hidden-Engine/XOF-Engine). The rename does not change the project architecture, source baseline, game rules, stock-clock performance targets or repository history. Engine bring-up has progressed to selected linked foundation APIs and synchronous filesystem hardware validation. Full engine startup, VPK/async I/O, game-module integration, rendering, physics and gameplay remain unverified. Keep engine CI and game desktop CI separate; do not publish engine test binaries or original game assets from this public fork. The earlier engine-selection and SENX entries below are historical.
+
+## 2026-12-02 — Engine decision reopened (historical)
 
 SENX is retired as the preferred engine after the owner reported a failed gameinfo.txt startup, German-only experience and closed source. No working SENX baseline was established. The earlier SENX-specific instructions below are historical, not active tasks.
 
