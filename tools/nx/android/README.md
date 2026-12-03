@@ -13,7 +13,7 @@ Two separately packaged artifacts contain css_nx.nro, **not a playable Hidden po
 - css-nx-adoption-candidate: CS:S + HL2 bounded 64 MiB read-only numbered-VPK cache, stdio setup, read/close/reopen/ungetc/setvbuf hooks, cache invalidation on writes/remove/unlink/rename, and shared HL2 startup video fallback. Real CS:S sockets retained. Host regression uses original HL2 full/oom/limited tests under ASan/UBSan. Switch CI additionally checks cache symbols and AArch64 ELF. Existing CS:S already has GL sRGB and gamma hooks and gyro.
 - Both preserve upstream CPU boost policy: boost during startup/loading, sample swap progress every 250 ms in a 12-sample window, disable FastLoad when frames flow and reenable on low presentation activity. CPU boost is not a guaranteed 60 FPS mode; report gameplay and loading separately. Retain upstream SaltyNX optional integration; no user clock config required.
 
-Deferred HL2 improvements, not silently copied: picker and Joy-Con mouse, controller defaults, game UI visibility gyro gating, GameUI binary patches (HL2-specific instruction patterns, need matching ABI and fingerprints), full symbol-table lookup helper, guest exit workaround (requires separate clean-exit/save verification). Do not overwrite real CS:S networking with HL2 fake sockets. No claim of complete Android ABI or unresolved import closure.
+Owner scope update: exclude newer HL2 controller profiles/defaults, gyro/menu changes and Joy-Con mouse improvements; preserve the existing CS:S Switch 1 input implementation. No Switch 2-specific additions. Deferred HL2 improvements, not silently copied: picker, GameUI binary patches (HL2-specific instruction patterns, need matching ABI and fingerprints), full symbol-table lookup helper, guest exit workaround (requires separate clean-exit/save verification). Do not overwrite real CS:S networking with HL2 fake sockets. No claim of complete Android ABI or unresolved import closure.
 
 ## Baseline hardware gate
 
@@ -34,3 +34,7 @@ The report includes APK/module SHA256, AArch64 ET_DYN check, needed libraries, d
 3. Exact engine/module fingerprint inventory; verify Android SDK/NDK ABI; strict import and relocation preflight.
 4. Hidden-specific path selection and client/server build, then actual menu and map boot.
 5. Correct bots, camouflage, controls and stable 60 FPS target, measured frame pacing; custom launcher after gameplay.
+
+## Game compile gate
+
+NDK r27c / API 24 is an initial diagnostic toolchain, not verified APK ABI. `compile-game-probe.sh` compiles five client and six server real translation units, including NextBot behavior. A temporary Android-only SIMD include adaptation uses pinned upstream SSE-to-NEON and restores the original SDK header on exit. No game source changes committed and no linked game modules yet.
