@@ -113,6 +113,43 @@ print(report.read_text(), end="")
 if not any(row.startswith("public/mathlib/vector4d.h:") for row in rows):
     raise SystemExit("expected vector4d SSE include not found")
 PY
+# Android offline target has no external desktop MumbleLink POSIX shared-memory
+# service. Keep the optional game-system interface, but do not attach to it.
+# Do not define USE_SDL solely to expose a new IVEngineClient virtual slot:
+# the real Android engine vtable is not yet verified.
+if [[ "$side" == client ]]; then
+  python3 - "$src" "$up/original" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+def patch(rel, edits):
+    path = root / rel
+    saved = backup / rel
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, saved)
+    text = path.read_bytes().decode("latin-1")
+    for old, new in edits:
+        if text.count(old) != 1:
+            raise SystemExit(f"{rel}: unexpected Android client anchor: {old!r}")
+        text = text.replace(old, new)
+    path.write_bytes(text.encode("latin-1"))
+    print(f"Applied Android client compatibility: {rel}")
+patch("game/client/mumble.cpp", [
+    ('ConVar sv_mumble_positionalaudio( "sv_mumble_positionalaudio", "1", FCVAR_REPLICATED, "Allows players using Mumble to have support for positional audio." );',
+     '#if defined(__ANDROID__) && defined(__aarch64__)\nConVar sv_mumble_positionalaudio( "sv_mumble_positionalaudio", "0", FCVAR_REPLICATED, "External MumbleLink positional audio is unavailable on Android." );\n#else\nConVar sv_mumble_positionalaudio( "sv_mumble_positionalaudio", "1", FCVAR_REPLICATED, "Allows players using Mumble to have support for positional audio." );\n#endif'),
+    ('#elif defined( POSIX )\n\tchar memname[256];',
+     '#elif defined( POSIX ) && !(defined(__ANDROID__) && defined(__aarch64__))\n\tchar memname[256];'),
+    ('#elif defined( POSIX )\n\tif ( g_pMumbleMemory )',
+     '#elif defined( POSIX ) && !(defined(__ANDROID__) && defined(__aarch64__))\n\tif ( g_pMumbleMemory )'),
+])
+patch("game/client/in_mouse.cpp", [
+    ('#if !defined( PLATFORM_WINDOWS )\n\t\tint dx, dy;\n\t\tengine->GetMouseDelta( dx, dy, true );',
+     '#if !defined( PLATFORM_WINDOWS ) && !(defined(__ANDROID__) && defined(__aarch64__))\n\t\tint dx, dy;\n\t\tengine->GetMouseDelta( dx, dy, true );'),
+    ('#if defined( PLATFORM_WINDOWS )\n\t\tint current_posx, current_posy;',
+     '#if defined( PLATFORM_WINDOWS ) || (defined(__ANDROID__) && defined(__aarch64__))\n\t\t// Use the existing VGUI cursor-position path for non-raw input.\n\t\t// Raw input still uses IInputSystem::GetRawMouseAccumulators.\n\t\tint current_posx, current_posy;'),
+])
+PY
+fi
 # Apply only support-library fixes; all modified SDK sources are restored.
 if [[ "$coverage" == support ]]; then
   python3 "$root/tools/nx/android/support/overlay.py" "$src" "$up/original" "$side"
@@ -149,7 +186,7 @@ client)
     -I"$src/game/client" -I"$src/game/client/hidden" -I"$src/game/client/hl2" -I"$src/game/client/hl2/elements" \
     -I"$src/game/client/hl2mp" -I"$src/game/client/hl2mp/ui" -I"$src/game/client/game_controls" \
     -I"$src/vgui2/include" -I"$src/vgui2/controls"
-  units="game/shared/hidden/hidden_cvars.cpp game/client/hidden/c_hidden_player.cpp game/client/hidden/hidden_gameui.cpp game/shared/hidden/hidden_gamerules.cpp game/client/cdll_client_int.cpp"
+  units="game/shared/hidden/hidden_cvars.cpp game/client/hidden/c_hidden_player.cpp game/client/hidden/hidden_gameui.cpp game/shared/hidden/hidden_gamerules.cpp game/client/cdll_client_int.cpp game/client/in_mouse.cpp game/client/mumble.cpp"
   ;;
 server)
   set -- "$@" -DGAME_DLL -DHL2_DLL -DSWDS -I"$src/game/server" -I"$src/game/server/hidden" \

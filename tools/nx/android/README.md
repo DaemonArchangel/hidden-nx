@@ -52,3 +52,6 @@ At bc4b32a all five locally built support archives passed ARM64 compilation. Ful
 
 
 Correction after run 47209029735: the original VPC extractor missed two multi-file continuation groups (30 client and 27 server entries beyond each first entry). Counts 507/639 describe the former incomplete selection, not the full VPC inventory. The expanded parser now handles these declarations and fails on unsupported continuations; new full compile gate pending. Server support closure passed (686 to 421 raw unresolved names); client linker preflight exit 74 addressed with full ELF-header capture. No strict shared-link success yet.
+
+
+Expanded VPC inventory confirmed at e2ddf5d: 535/537 client and 666/666 server compile, with only in_mouse.cpp and mumble.cpp failing. Android-only build overlays use the existing VGUI cursor path for non-raw mouse input without adding an SDL-only engine vtable slot; default raw-input path is unchanged. External desktop MumbleLink positional audio is not supported for offline 1.0 (ordinary game audio unaffected). Both units added to the short diagnostic gate. Target input behavior and ABI remain unverified.
