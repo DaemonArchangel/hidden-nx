@@ -17,7 +17,7 @@ cp "$ANDROID_NDK_HOME/source.properties" "$out/ndk-version.txt"
 up="$(mktemp -d)"
 header="$src/public/mathlib/ssemath.h"
 cp "$header" "$up/ssemath.original"
-for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/saverestoretypes.h; do
+for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/saverestoretypes.h game/shared/hl2mp/weapon_physcannon.h; do
   mkdir -p "$up/original/$(dirname "$rel")"
   cp "$src/$rel" "$up/original/$rel"
 done
@@ -66,6 +66,17 @@ for before, after in [["#if !defined( _rotr ) && defined( COMPILER_GCC )\n#inclu
         raise SystemExit("unexpected save/restore hash anchor")
     text = text.replace(before, after)
 path.write_text(text)
+PY
+# The HL2MP header resolves before the similarly named HL2 server header.
+# Declare the existing HL2MP server implementation, not a new stub.
+python3 - "$src/game/shared/hl2mp/weapon_physcannon.h" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+anchor = "CBaseEntity *PhysCannonGetHeldEntity( CBaseCombatWeapon *pActiveWeapon );"
+if text.count(anchor) != 1 or "PhysCannonAccountableForObject" in text:
+    raise SystemExit("unexpected HL2MP physcannon declaration anchor")
+path.write_text(text.replace(anchor, anchor + "\n\n#if defined(__ANDROID__) && defined(__aarch64__) && !defined(CLIENT_DLL)\nbool PhysCannonAccountableForObject( CBaseCombatWeapon *pPhysCannon, CBaseEntity *pObject );\n#endif"))
 PY
 # Catch all direct SDK SSE/MMX includes, not just the first header reached.
 # Restrict to our first-party source trees; do not shadow NDK headers or
