@@ -14,7 +14,16 @@ cp "$ANDROID_NDK_HOME/source.properties" "$out/ndk-version.txt"
 up="$(mktemp -d)"
 header="$src/public/mathlib/ssemath.h"
 cp "$header" "$up/ssemath.original"
-trap 'cp "$up/ssemath.original" "$header"; rm -rf "$up"' EXIT
+for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h; do
+  mkdir -p "$up/original/$(dirname "$rel")"
+  cp "$src/$rel" "$up/original/$rel"
+done
+cleanup() {
+  cp "$up/ssemath.original" "$header"
+  cp -R "$up/original/." "$src/"
+  rm -rf "$up"
+}
+trap cleanup EXIT
 git init "$up/engine"
 git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine.git
 git -C "$up/engine" sparse-checkout init --no-cone
@@ -34,7 +43,18 @@ if text.count(before) != 1:
     raise SystemExit("unexpected SIMD header anchor")
 path.write_text(text.replace(before, after))
 PY
-set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowing \
+python3 - "$src" <<'PY'
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+for rel, before, after in [["public/mathlib/vector.h","#ifndef _X360\n// For MMX intrinsics\n#include <xmmintrin.h>\n#endif","#if defined(__ANDROID__) && defined(__aarch64__)\n#include \"sse2neon.h\"\n#elif !defined(_X360)\n// For MMX intrinsics\n#include <xmmintrin.h>\n#endif"],["public/mathlib/mathlib.h","// For MMX intrinsics\n#include <xmmintrin.h>","// For MMX intrinsics (or the ARM64 equivalent).\n#if defined(__ANDROID__) && defined(__aarch64__)\n#include \"sse2neon.h\"\n#else\n#include <xmmintrin.h>\n#endif"],["public/mathlib/mathlib.h","FORCEINLINE int RoundFloatToInt(float f)\n{\n#if defined( PLATFORM_INTEL )","FORCEINLINE int RoundFloatToInt(float f)\n{\n#if defined(__ANDROID__) && defined(__aarch64__)\n\treturn _mm_cvtss_si32(_mm_load_ss(&f));\n#elif defined( PLATFORM_INTEL )"],["public/mathlib/mathlib.h","#else  // !X360\n\t\n#if defined( PLATFORM_WINDOWS_PC64 )","#else  // !X360\n\t\n#if defined(__ANDROID__) && defined(__aarch64__)\n\treturn static_cast<unsigned long>(llrintf(f));\n#elif defined( PLATFORM_WINDOWS_PC64 )"],["public/tier0/platform.h","inline uint64 Plat_Rdtsc()\n{\n#if defined( _X360 )","inline uint64 Plat_Rdtsc()\n{\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t// Match pinned Android Source's nanosecond timing convention.\n\tstruct timespec t = {};\n\tclock_gettime(CLOCK_REALTIME, &t);\n\treturn uint64(t.tv_sec) * 1000000000ULL + t.tv_nsec;\n#elif defined( _X360 )"],["public/tier0/platform.h","#else\n\n\tinline void SetupFPUControlWord()\n\t{\n\t\t__volatile unsigned short int __cw;","#elif defined(__ANDROID__) && defined(__aarch64__)\n\t// ARM has no x87 precision control; retain the Android FP environment.\n\tinline void SetupFPUControlWord() {}\n#else\n\n\tinline void SetupFPUControlWord()\n\t{\n\t\t__volatile unsigned short int __cw;"]]:
+    path = root / rel
+    text = path.read_text()
+    if text.count(before) != 1:
+        raise SystemExit(f"{rel}: unexpected architecture anchor")
+    path.write_text(text.replace(before, after))
+    print(f"Applied ARM64 compatibility: {rel}")
+PY
+set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowing -ferror-limit=40 \
   -DPLATFORM_64BITS=1 -DLINUX=1 -D_LINUX=1 -DPOSIX=1 -D_POSIX=1 -DGNUC=1 -DCOMPILER_GCC=1 \
   -DNDEBUG -DHL2MP -DHIDDEN -DNEXT_BOT -DVECTOR -DINCLUDED_STEAM2_USERID_STRUCTS \
   -DVERSION_SAFE_STEAM_API_INTERFACES -DDISABLE_STEAM=1 '-D_DLL_EXT=".so"' \
