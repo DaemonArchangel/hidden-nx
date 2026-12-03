@@ -19,8 +19,8 @@ for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platfor
   cp "$src/$rel" "$up/original/$rel"
 done
 cleanup() {
-  cp "$up/ssemath.original" "$header"
   cp -R "$up/original/." "$src/"
+  cp "$up/ssemath.original" "$header"
   rm -rf "$up"
 }
 trap cleanup EXIT
@@ -53,6 +53,41 @@ for rel, before, after in [["public/mathlib/vector.h","#ifndef _X360\n// For MMX
         raise SystemExit(f"{rel}: unexpected architecture anchor")
     path.write_text(text.replace(before, after))
     print(f"Applied ARM64 compatibility: {rel}")
+PY
+# Catch all direct SDK SSE/MMX includes, not just the first header reached.
+# Restrict to our first-party source trees; do not shadow NDK headers or
+# claim support for AVX instructions. Unsupported intrinsics still fail CI.
+python3 - "$src" "$up/original" "$out/simd-include-audit.txt" <<'PY'
+import pathlib, re, shutil, sys
+root, backup, report = map(pathlib.Path, sys.argv[1:])
+pattern = re.compile(r'^([ \t]*#[ \t]*include[ \t]+)[<"](mmintrin|xmmintrin|emmintrin|pmmintrin|tmmintrin|smmintrin|nmmintrin|wmmintrin)\.h[>"]([ \t]*(?://[^\n]*)?)$', re.M)
+rows = []
+for directory in ("public", "common", "game"):
+    for path in sorted((root / directory).rglob("*")):
+        if not path.is_file() or path.suffix.lower() not in (".h", ".hpp", ".inl", ".c", ".cpp", ".cc"):
+            continue
+        raw = path.read_bytes()
+        # Preserve original bytes and line endings, including legacy encodings.
+        text = raw.decode("latin-1")
+        rel = path.relative_to(root)
+        # Already adapted explicitly; their x86 includes are in guarded else branches.
+        if str(rel) in ("public/mathlib/ssemath.h", "public/mathlib/vector.h", "public/mathlib/mathlib.h"):
+            continue
+        def adapt(match):
+            rows.append(f"{rel}:{text.count(chr(10), 0, match.start()) + 1}: {match.group(2)}.h")
+            line = match.group(0)
+            return '#if defined(__ANDROID__) && defined(__aarch64__)\n#include "sse2neon.h"\n#else\n' + line + '\n#endif'
+        changed = pattern.sub(adapt, text)
+        if changed != text:
+            saved = backup / rel
+            if not saved.exists():
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, saved)
+            path.write_bytes(changed.encode("latin-1"))
+report.write_text("\n".join(rows) + "\n")
+print(report.read_text(), end="")
+if not any(row.startswith("public/mathlib/vector4d.h:") for row in rows):
+    raise SystemExit("expected vector4d SSE include not found")
 PY
 set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowing -ferror-limit=40 \
   -DPLATFORM_64BITS=1 -DLINUX=1 -D_LINUX=1 -DPOSIX=1 -D_POSIX=1 -DGNUC=1 -DCOMPILER_GCC=1 \
@@ -89,7 +124,9 @@ for unit in $units; do
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
   else
     printf '%s\tFAIL\n' "$unit" >> "$out/summary.tsv"
-    tail -n 60 "$out/$name.log"
+    echo "First compiler diagnostics for $unit:"
+    grep -m 15 -E 'error:|fatal error:' "$out/$name.log" || true
+    tail -n 20 "$out/$name.log"
     failed=1
   fi
 done
