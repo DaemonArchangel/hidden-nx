@@ -3,6 +3,9 @@
 set -euo pipefail
 side="$1"
 out="$(realpath -m "$2")"
+coverage="${3:-probe}"
+shard="${4:-0}"
+shards="${5:-1}"
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 src="$root/src"
 mkdir -p "$out/objects"
@@ -122,11 +125,28 @@ server)
   ;;
 *) exit 2;;
 esac
+if [[ "$coverage" == full ]]; then
+  [[ "$shard" =~ ^[0-9]+$ && "$shards" =~ ^[1-9][0-9]*$ ]]
+  (( shard < shards ))
+  python3 "$root/tools/nx/android/inventory-game-vpc.py" "$src" "$side" > "$out/full-source-list.txt"
+  awk -v i="$shard" -v n="$shards" '(NR-1)%n==i' "$out/full-source-list.txt" > "$out/shard-source-list.txt"
+  test -s "$out/shard-source-list.txt"
+  units="$(cat "$out/shard-source-list.txt")"
+  if [[ "$side" == server ]]; then
+    mkdir -p "$out/generated"
+    for name in vscript_server spawn_helper; do
+      python3 "$src/devtools/bin/texttoarray.py" "$src/game/server/$name.nut" "g_Script_$name" > "$out/generated/${name}_nut.h"
+    done
+    set -- "$@" -I"$out/generated"
+  fi
+elif [[ "$coverage" != probe ]]; then
+  exit 2
+fi
 printf '%s\n' "$@" > "$out/flags.txt"
 printf 'source\tresult\n' > "$out/summary.tsv"
 failed=0
 for unit in $units; do
-  name="$(basename "$unit" .cpp)"
+  name="${unit//\//__}"
   if "$cc" "$@" -c "$src/$unit" -o "$out/objects/$name.o" > "$out/$name.log" 2>&1 &&
      "$bin/llvm-readelf" -h "$out/objects/$name.o" >> "$out/$name.log" &&
      grep -q AArch64 "$out/$name.log"; then
@@ -136,7 +156,7 @@ for unit in $units; do
     printf '%s\tFAIL\n' "$unit" >> "$out/summary.tsv"
     echo "First compiler diagnostics for $unit:"
     grep -m 15 -E 'error:|fatal error:' "$out/$name.log" || true
-    tail -n 20 "$out/$name.log"
+    if [[ "$coverage" == probe ]]; then tail -n 20 "$out/$name.log"; fi
     failed=1
   fi
 done

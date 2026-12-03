@@ -38,3 +38,7 @@ The report includes APK/module SHA256, AArch64 ET_DYN check, needed libraries, d
 ## Game compile gate
 
 NDK r27c / API 24 is an initial diagnostic toolchain, not verified APK ABI. `compile-game-probe.sh` compiles five client and six server real translation units, including NextBot behavior. A temporary Android-only SIMD include adaptation uses pinned upstream SSE-to-NEON and restores the original SDK header on exit. No game source changes committed and no linked game modules yet.
+
+## Expanded Android compile coverage
+
+Initial 11/11 real source objects PASS at 755692c (run 47200229969). Independent full game object coverage selects actual Hidden VPC C/C++ source entries with POSIX SDK predicates (a provisional Android file-list choice), deduplicates, honors removals and folder conditions, generates server .nut headers, compiles 4 shards per side, and aggregates exact per-unit coverage. This is not a complete VPC generator or linked DLL build. Full diagnostics are expected to identify additional portability and generated dependency blockers. Original probe remains a separate regression gate.
