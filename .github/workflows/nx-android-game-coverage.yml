@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/nx-android-game-coverage.yml'
       - 'tools/nx/android/inventory-game-vpc.py'
+      - 'tools/nx/android/link-game-audit.sh'
       - 'tools/nx/android/compile-game-probe.sh'
       - 'src/**'
   workflow_dispatch:
@@ -49,6 +50,34 @@ jobs:
             game-diagnostics/*.tsv
           if-no-files-found: warn
 
+      - name: Retain verified game objects for link audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p game-objects
+          cp game-diagnostics/full-source-list.txt game-diagnostics/summary.tsv game-objects/
+          # Keep code, relocations and symbols; omit DWARF from the transport copy.
+          for obj in game-diagnostics/objects/*.o; do
+            "$bin/llvm-objcopy" --strip-debug "$obj"
+          done
+          # tar names must match the link-side exact inventory, without ./ prefixes.
+          python3 - <<'PY'
+          import pathlib, tarfile
+          root = pathlib.Path("game-diagnostics/objects")
+          with tarfile.open("game-objects/objects.tar.gz", "w:gz", compresslevel=3) as out:
+              for f in sorted(root.glob("*.o")):
+                  out.add(f, arcname=f.name, recursive=False)
+          PY
+      - name: Upload game object transport
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-objects-${{ matrix.side }}-${{ matrix.shard }}
+          path: game-objects/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 2
+
   summarize:
     if: always()
     needs: [compile]
@@ -84,3 +113,43 @@ jobs:
               if set(seen) != set(expected) or count != len(expected):
                   failed = True
           raise SystemExit(int(failed))
+
+  link-audit:
+    needs: [compile, summarize]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [client, server]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select pinned Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk"
+          ndk="$sdk/ndk/27.2.12479018"
+          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" ]]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+          fi
+          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
+          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hidden-objects-${{ matrix.side }}-*
+          path: link-inputs
+      - name: Audit real game object and strict shared library linkage
+        shell: bash
+        run: |
+          bash -n tools/nx/android/link-game-audit.sh
+          bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics"
+      - name: Upload link diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-link-${{ matrix.side }}-diagnostics
+          path: |
+            link-diagnostics/*.txt
+            link-diagnostics/*.log
+          if-no-files-found: error

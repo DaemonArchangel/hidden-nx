@@ -42,3 +42,7 @@ NDK r27c / API 24 is an initial diagnostic toolchain, not verified APK ABI. `com
 ## Expanded Android compile coverage
 
 Initial 11/11 real source objects PASS at 755692c (run 47200229969). Independent full game object coverage selects actual Hidden VPC C/C++ source entries with POSIX SDK predicates (a provisional Android file-list choice), deduplicates, honors removals and folder conditions, generates server .nut headers, compiles 4 shards per side, and aggregates exact per-unit coverage. This is not a complete VPC generator or linked DLL build. Full diagnostics are expected to identify additional portability and generated dependency blockers. Original probe remains a separate regression gate.
+
+## Link stage
+
+Full selected game object coverage verified: client 507/507, server 639/639 (run 47202665776). Green shards now retain real code objects stripped only of debug sections; link jobs verify exact shard membership and run strict relocatable and shared-library links. Expected unresolved SDK/engine dependencies will be reported without suppressing errors or adding fake providers. No playable DLL published. Exact APK fingerprints and matching support library ABI still needed.
