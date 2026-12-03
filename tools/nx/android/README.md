@@ -71,3 +71,6 @@ At 7dd6aa3 all seven support archives compile and both support relocatable links
 
 
 At 28fc344 Tier3 donor and all seven original support lanes passed; Tier2 preflight stopped because MaterialSystemUtil.cpp already exists locally. The Tier2 archive now explicitly selects Hidden's own implementation for that path and pinned donor for the other six; unexpected overlaps remain fatal with named diagnostics. Link gates were skipped in that run, not regressed.
+
+
+At 391a747 Tier2 local material utility compiled and six of seven Tier2 units passed. The remaining factory unit needs the pinned donor's common/networksystem/inetworksystem.h (Hidden declares the pointer type but does not ship the interface definition). Sparse checkout now includes that exact header with overlap and hash verification. No new networking functionality added.

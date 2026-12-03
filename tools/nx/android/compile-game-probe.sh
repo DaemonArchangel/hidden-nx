@@ -36,8 +36,15 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
-  { printf '/common/sse2neon.h\n'; sed 's|^|/|' "$manifest" "$contract"; } |
-    git -C "$up/engine" sparse-checkout set --no-cone --stdin
+  {
+    printf '/common/sse2neon.h\n'
+    sed 's|^|/|' "$manifest" "$contract"
+    # The donor's Tier2 factory also references the optional low-level
+    # networking interface. Hidden only carries its forward declaration.
+    if [[ "$side" == donor_tier2 ]]; then
+      printf '/common/networksystem/inetworksystem.h\n'
+    fi
+  } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
   git -C "$up/engine" sparse-checkout set --no-cone /common/sse2neon.h
 fi
@@ -52,6 +59,14 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
     printf '%s %s\n' "$(git hash-object "$src/$rel")" "$rel" >> "$out/donor-header-contract.txt"
   done < "$contract"
+  if [[ "$side" == donor_tier2 ]]; then
+    rel=common/networksystem/inetworksystem.h
+    test -s "$up/engine/$rel" || { echo "Missing pinned donor interface: $rel"; exit 1; }
+    test ! -e "$src/$rel" && test ! -e "$src/public/networksystem/inetworksystem.h" || {
+      echo "Unexpected local networking interface overlap"; exit 1;
+    }
+    sha256sum "$up/engine/$rel" > "$out/donor-extra-header-sha256.txt"
+  fi
   : > "$out/donor-source-sha256.txt"
   while IFS= read -r rel; do
     if [[ "$side" == donor_tier2 && "$rel" == public/materialsystem/MaterialSystemUtil.cpp ]]; then
