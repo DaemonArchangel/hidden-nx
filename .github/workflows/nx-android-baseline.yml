@@ -1,0 +1,63 @@
+name: Hidden-NX Android compatibility baseline
+on:
+  push:
+    branches: [nx-android-compat]
+    paths:
+      - '.github/workflows/nx-android-baseline.yml'
+      - 'tools/nx/android/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cache-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check scripts and run pinned HL2 cache regression
+        shell: bash
+        run: |
+          set -euxo pipefail
+          bash -n tools/nx/android/build-baseline.sh
+          python3 -m py_compile tools/nx/android/*.py
+          git init /tmp/hl2_nx
+          git -C /tmp/hl2_nx remote add origin https://github.com/NaGaa95/hl2_nx.git
+          git -C /tmp/hl2_nx fetch --depth=1 origin 46158455bda776e654811a4c65fea6ac3cec1fde
+          git -C /tmp/hl2_nx checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/hl2_nx rev-parse HEAD)" = 46158455bda776e654811a4c65fea6ac3cec1fde
+          cd /tmp/hl2_nx
+          cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-pie -no-pie -Isource tests/archive_cache_test.c source/archive_cache.c source/archive_io.c -pthread -Wl,--wrap=malloc,--wrap=fread,--wrap=fseeko -o /tmp/hl2-archive-cache-test
+          /tmp/hl2-archive-cache-test full
+          /tmp/hl2-archive-cache-test oom
+          /tmp/hl2-archive-cache-test limited
+  switch:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Switch dependencies
+        shell: bash
+        run: dkp-pacman -Syu --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau switch-zlib switch-ffmpeg
+      - name: Build pinned CS:S wrapper
+        shell: bash
+        run: bash tools/nx/android/build-baseline.sh ${{ matrix.variant }} "$GITHUB_WORKSPACE/nx-baseline"
+      - name: Upload NRO
+        uses: actions/upload-artifact@v4
+        with:
+          name: css-nx-adoption-${{ matrix.variant }}
+          path: nx-baseline/css_nx.nro
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: css-nx-adoption-${{ matrix.variant }}-diagnostics
+          path: |
+            nx-baseline/*.txt
+            nx-baseline/*.log
+            nx-baseline/*.map
+          if-no-files-found: warn

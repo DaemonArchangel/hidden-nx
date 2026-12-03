@@ -1,0 +1,36 @@
+# Hidden-NX Android compatibility adoption (active experimental route)
+
+## Goal and provenance
+
+Owner approved 2026-12-03: prioritize offline Hidden: Rebuild bot matches and standard 60 FPS gameplay for 1.0; adopt automatic upstream FastLoad loading boost. Switch OLED / Horizon / full application memory, no Android OS or Switchroot. No permanent overclock prerequisite. Preserve main and Mellifera Engine; native source route remains independent, not deleted. No online matchmaking in 1.0.
+
+Pinned sources: [CS:S 941fbb0](https://github.com/NaGaa95/css_nx/tree/941fbb0c296fd3be58c03719a9db2f1d1c798986) and [HL2 4615845](https://github.com/NaGaa95/hl2_nx/tree/46158455bda776e654811a4c65fea6ac3cec1fde). Both MIT wrapper licenses preserved in build diagnostics. External APK libraries and game data are not included or licensed by the wrappers. Build fetches source only; exact revisions verified; toolchain package versions logged (container tag is not immutable).
+
+## First gate
+
+Two separately packaged artifacts contain css_nx.nro, **not a playable Hidden port**:
+- css-nx-adoption-baseline: exact upstream CS:S source.
+- css-nx-adoption-candidate: CS:S + HL2 bounded 64 MiB read-only numbered-VPK cache, stdio setup, read/close/reopen/ungetc/setvbuf hooks, cache invalidation on writes/remove/unlink/rename, and shared HL2 startup video fallback. Real CS:S sockets retained. Host regression uses original HL2 full/oom/limited tests under ASan/UBSan. Switch CI additionally checks cache symbols and AArch64 ELF. Existing CS:S already has GL sRGB and gamma hooks and gyro.
+- Both preserve upstream CPU boost policy: boost during startup/loading, sample swap progress every 250 ms in a 12-sample window, disable FastLoad when frames flow and reenable on low presentation activity. CPU boost is not a guaranteed 60 FPS mode; report gameplay and loading separately. Retain upstream SaltyNX optional integration; no user clock config required.
+
+Deferred HL2 improvements, not silently copied: picker and Joy-Con mouse, controller defaults, game UI visibility gyro gating, GameUI binary patches (HL2-specific instruction patterns, need matching ABI and fingerprints), full symbol-table lookup helper, guest exit workaround (requires separate clean-exit/save verification). Do not overwrite real CS:S networking with HL2 fake sockets. No claim of complete Android ABI or unresolved import closure.
+
+## Baseline hardware gate
+
+Follow pinned upstream CS:S README with legally obtained game data and exact Android engine/CS:S APKs. Both artifacts intentionally keep /switch/css_nx and cstrike content paths; back up config and saves, use one NRO at a time, run full-title override. Test menu, offline bots, 720p, map loading, controller, audio, in-game quit. Compare baseline/candidate using same content, map, bot count, resolution and stock gameplay clock conditions; do not label subjective smoothness as measured FPS. No Hidden binary yet.
+
+## ABI gate (before Hidden modules)
+
+Run on a local machine with Python 3.11+ and GNU/LLVM readelf (e.g. NDK llvm-readelf):
+
+    python tools/nx/android/inventory-apks.py engine.apk cstrike.apk --readelf /path/to/llvm-readelf --output android-abi.json
+
+The report includes APK/module SHA256, AArch64 ET_DYN check, needed libraries, dynamic tags, imports/exports and relocation types. Share JSON metadata only, not APKs. It does not prove vtable layout, symbol version compatibility or complete relocation support. Match Android engine source/ABI against actual binary metadata, then NDK arm64-v8a client/server compile, strict import audit, real factory/version/vtable validation. Existing tools/nx/INTERFACE_AUDIT.md is a source-level comparison with a different pinned source tree, not APK ABI proof. Custom camouflage/shaders and bot AI remain key risks. No game module builds attempted yet.
+
+## Next gates
+
+1. CI build baseline and candidate; host cache tests.
+2. Hardware baseline and candidate with stock CS:S offline bots.
+3. Exact engine/module fingerprint inventory; verify Android SDK/NDK ABI; strict import and relocation preflight.
+4. Hidden-specific path selection and client/server build, then actual menu and map boot.
+5. Correct bots, camouflage, controls and stable 60 FPS target, measured frame pacing; custom launcher after gameplay.
