@@ -55,3 +55,10 @@ Correction after run 47209029735: the original VPC extractor missed two multi-fi
 
 
 Expanded VPC inventory confirmed at e2ddf5d: 535/537 client and 666/666 server compile, with only in_mouse.cpp and mumble.cpp failing. Android-only build overlays use the existing VGUI cursor path for non-raw mouse input without adding an SDL-only engine vtable slot; default raw-input path is unchanged. External desktop MumbleLink positional audio is not supported for offline 1.0 (ordinary game audio unaffected). Both units added to the short diagnostic gate. Target input behavior and ABI remain unverified.
+
+
+At 9f218d3 full object coverage and both support relocatable links passed (537 client / 666 server; remaining raw unresolved 369 / 325). Strict shared links still require actual engine providers. Obtain exact engine and CS:S v1.09_96 APKs used by the pinned wrapper, run inventory-apks.py with engine first, CS:S second, and return android-abi.json (metadata only). Optionally compare the two link diagnostic ZIPs locally:
+
+    python tools/nx/android/compare-apk-abi.py android-abi.json --client hidden-link-client-diagnostics.zip --server hidden-link-server-diagnostics.zip --output abi-comparison.json
+
+The checked-in wrapper contract is names extracted from the pinned CS:S source, not a claim of implementation or loader compatibility. Baseline game modules excluded as providers; weak and versioned names reported explicitly. No actual APK needed in public CI for metadata comparison. No final shared-link or hardware success yet.

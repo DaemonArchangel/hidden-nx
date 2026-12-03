@@ -129,7 +129,10 @@ PY
    grep -Eq '[[:space:]]T[[:space:]]+CreateInterface$' "$out/shared-exports.txt"
  else
    echo "shared-link FAIL (unresolved SDK/engine dependencies or linker errors)" | tee -a "$out/link-summary.txt"
-   sed -n '1,100p' "$out/shared-link.log"
+   # Surface the full unique strict-link error inventory in CI, while keeping
+   # complete reference diagnostics in the artifact.
+   grep -E '(^|[[:space:]])(ld.lld|clang\+\+): error:' "$out/shared-link.log" > "$out/strict-link-errors.txt" || true
+   cat "$out/strict-link-errors.txt"
    exit 1
  fi
 )

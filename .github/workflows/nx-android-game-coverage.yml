@@ -7,6 +7,9 @@ on:
       - 'tools/nx/android/inventory-game-vpc.py'
       - 'tools/nx/android/test-inventory-game-vpc.py'
       - 'tools/nx/android/link-game-audit.sh'
+      - 'tools/nx/android/compare-apk-abi.py'
+      - 'tools/nx/android/test-compare-apk-abi.py'
+      - 'tools/nx/android/wrapper-symbol-contract.json'
       - 'tools/nx/android/support/**'
       - '.github/workflows/nx-android-sdk-support.yml'
       - 'tools/nx/android/compile-game-probe.sh'
@@ -152,6 +155,7 @@ jobs:
       - name: Audit real game object and strict shared library linkage
         shell: bash
         run: |
+          python3 tools/nx/android/test-compare-apk-abi.py
           bash -n tools/nx/android/link-game-audit.sh
           bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics"
       - name: Upload link diagnostics only
