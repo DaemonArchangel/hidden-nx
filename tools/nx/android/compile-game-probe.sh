@@ -14,7 +14,7 @@ cp "$ANDROID_NDK_HOME/source.properties" "$out/ndk-version.txt"
 up="$(mktemp -d)"
 header="$src/public/mathlib/ssemath.h"
 cp "$header" "$up/ssemath.original"
-for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h; do
+for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/saverestoretypes.h; do
   mkdir -p "$up/original/$(dirname "$rel")"
   cp "$src/$rel" "$up/original/$rel"
 done
@@ -53,6 +53,16 @@ for rel, before, after in [["public/mathlib/vector.h","#ifndef _X360\n// For MMX
         raise SystemExit(f"{rel}: unexpected architecture anchor")
     path.write_text(text.replace(before, after))
     print(f"Applied ARM64 compatibility: {rel}")
+PY
+python3 - "$src/public/saverestoretypes.h" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+for before, after in [["#if !defined( _rotr ) && defined( COMPILER_GCC )\n#include <x86intrin.h>\n#endif","#if !defined( _rotr ) && defined( COMPILER_GCC ) && !(defined(__ANDROID__) && defined(__aarch64__))\n#include <x86intrin.h>\n#endif"],["\twhile ( *pszToken )\n\t\thash = _rotr( hash, 4 ) ^ *pszToken++;","\twhile ( *pszToken )\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t\thash = ((hash >> 4) | (hash << 28)) ^ *pszToken++;\n#else\n\t\thash = _rotr( hash, 4 ) ^ *pszToken++;\n#endif"]]:
+    if text.count(before) != 1:
+        raise SystemExit("unexpected save/restore hash anchor")
+    text = text.replace(before, after)
+path.write_text(text)
 PY
 # Catch all direct SDK SSE/MMX includes, not just the first header reached.
 # Restrict to our first-party source trees; do not shadow NDK headers or
