@@ -38,9 +38,27 @@ jobs:
         variant: [baseline, candidate]
     steps:
       - uses: actions/checkout@v4
-      - name: Install Switch dependencies
+      - name: Verify or install Switch dependencies
         shell: bash
-        run: dkp-pacman -Syu --noconfirm --needed switch-sdl2 switch-mesa switch-libdrm_nouveau switch-zlib switch-ffmpeg
+        run: |
+          set -euo pipefail
+          packages=(switch-sdl2 switch-mesa switch-libdrm_nouveau switch-zlib switch-ffmpeg)
+          if dkp-pacman -Q "${packages[@]}"; then
+            echo "All required packages already installed; skip remote database refresh and toolchain upgrade."
+          else
+            for attempt in 1 2 3; do
+              if dkp-pacman -Syu --noconfirm --needed "${packages[@]}"; then
+                break
+              fi
+              if [[ "$attempt" == 3 ]]; then
+                echo "Dependency installation failed after three attempts." >&2
+                exit 1
+              fi
+              sleep "$((attempt * 10))"
+            done
+          fi
+          dkp-pacman -Q "${packages[@]}"
+          test -x "$DEVKITPRO/devkitA64/bin/aarch64-none-elf-g++"
       - name: Build pinned CS:S wrapper
         shell: bash
         run: bash tools/nx/android/build-baseline.sh ${{ matrix.variant }} "$GITHUB_WORKSPACE/nx-baseline"
