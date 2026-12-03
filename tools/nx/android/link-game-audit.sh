@@ -48,7 +48,16 @@ PY
 (
  cd "$out/work"
  while IFS= read -r name; do
-   "$bin/llvm-readelf" -h "$name" | grep -q 'AArch64'
+   # Avoid grep -q closing LLVM stdout early under set -o pipefail.
+   if ! "$bin/llvm-readelf" -h "$name" > "$out/current-object-header.txt" 2>> "$out/object-verification.log"; then
+     echo "readelf failed: $name" | tee -a "$out/object-verification.log" >&2
+     exit 1
+   fi
+   if ! grep -Eq 'Machine:.*AArch64' "$out/current-object-header.txt" ||
+      ! grep -Eq 'Type:.*REL' "$out/current-object-header.txt"; then
+     echo "non-AArch64 or non-relocatable object: $name" | tee -a "$out/object-verification.log" >&2
+     exit 1
+   fi
    printf '%s\n' "$name"
  done < "$out/object-list.txt" > "$out/objects.rsp"
  "$bin/llvm-nm" --defined-only --extern-only --print-file-name @"$out/objects.rsp" > "$out/definitions.txt"
@@ -66,7 +75,9 @@ PY
    exit 1
  fi
  # Verify actual same-run SDK archives before lazy extraction.
- libraries=(tier1 mathlib datatables)
+ # dt_recv/dt_send now compile with game side flags. Keep standalone
+ # datatables as a compile regression, not a redundant link provider.
+ libraries=(tier1 mathlib)
  if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls); fi
  archives=()
  : > "$out/support-archive-sha256.txt"

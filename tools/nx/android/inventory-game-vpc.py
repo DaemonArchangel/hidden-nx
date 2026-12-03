@@ -28,6 +28,36 @@ def condition(expr):
         return (name in TRUE) != negate
     return any([all([term(t) for t in branch.split("&&")]) for branch in expr.split("||")])
 
+def file_lines(text, name):
+    """Expand VPC backslash-continued $File lists, preserving source lines."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        lineno = i + 1
+        i += 1
+        if not re.match(r"^\s*-?\$File\b", line, re.I) or not line.rstrip().endswith("\\"):
+            if re.match(r'^\s*"[^"]+\.(?:cpp|c|cc|cxx)"\s*(?:\\)?\s*$', line, re.I):
+                raise ValueError(f"{name}:{lineno}: orphaned source-list entry")
+            yield lineno, line
+            continue
+        first = re.fullmatch(r'\s*(-?\$File)\s+"([^"]+)"\s*\\\s*', line, re.I)
+        if not first:
+            raise ValueError(f"{name}:{lineno}: unsupported continued $File syntax")
+        directive, path = first.groups()
+        yield lineno, f'{directive} "{path}"'
+        while True:
+            if i >= len(lines):
+                raise ValueError(f"{name}:{lineno}: unterminated $File list")
+            member = re.fullmatch(r'\s*"([^"]+)"\s*(\\)?\s*', lines[i])
+            if not member:
+                raise ValueError(f"{name}:{i + 1}: unsupported $File continuation")
+            path, continued = member.groups()
+            i += 1
+            yield i, f'{directive} "{path}"'
+            if not continued:
+                break
+
 def collect(src, side):
     directory = src / "game" / side
     names = ["client_base.vpc", "client_hidden.vpc"] if side == "client" else ["server_base.vpc", "nav_mesh.vpc", "server_hidden.vpc"]
@@ -35,7 +65,7 @@ def collect(src, side):
     for name in names:
         stack = [True]
         pending = True
-        for lineno, line in enumerate((directory / name).read_text(encoding="utf-8-sig", errors="strict").splitlines(), 1):
+        for lineno, line in file_lines((directory / name).read_text(encoding="utf-8-sig", errors="strict"), name):
             line = line.strip()
             if not line or line.startswith("//"):
                 continue
@@ -78,8 +108,11 @@ def collect(src, side):
     if len(result) < 400:
         raise ValueError(f"unexpected small {side} inventory: {len(result)}")
     required = ("game/client/cdll_client_int.cpp", "game/client/hidden/c_hidden_player.cpp") if side == "client" else ("game/server/gameinterface.cpp", "game/server/hidden/bot/hidden_nbot.cpp", "game/server/hidden/bot/hidden_nbot_behavior.cpp")
-    if not set(required).issubset(result):
-        raise ValueError("required Hidden entrypoints missing")
+    continued = {"game/shared/interval.cpp", "public/studio.cpp", "public/dt_utlvector_common.cpp", "public/networkvar.cpp", "public/collisionutils.cpp"}
+    continued |= ({"public/dt_recv.cpp", "public/dt_utlvector_recv.cpp", "game/client/in_mouse.cpp", "game/client/rendertexture.cpp"} if side == "client" else {"public/dt_send.cpp", "public/dt_utlvector_send.cpp", "game/server/init_factory.cpp", "game/server/GameStats_BasicStatsFunctions.cpp"})
+    missing = (set(required) | continued) - result.keys()
+    if missing:
+        raise ValueError(f"required Hidden/VPC entrypoints missing: {sorted(missing)}")
     if "game/shared/weapon_parse_default.cpp" in result and side == "client":
         raise ValueError("client VPC removal not honored")
     return list(result)

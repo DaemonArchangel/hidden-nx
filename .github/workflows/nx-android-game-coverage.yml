@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/nx-android-game-coverage.yml'
       - 'tools/nx/android/inventory-game-vpc.py'
+      - 'tools/nx/android/test-inventory-game-vpc.py'
       - 'tools/nx/android/link-game-audit.sh'
       - 'tools/nx/android/support/**'
       - '.github/workflows/nx-android-sdk-support.yml'
@@ -41,6 +42,7 @@ jobs:
       - name: Compile VPC-defined Hidden source shard
         shell: bash
         run: |
+          python3 tools/nx/android/test-inventory-game-vpc.py
           bash -n tools/nx/android/compile-game-probe.sh
           bash tools/nx/android/compile-game-probe.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/game-diagnostics" full ${{ matrix.shard }} 4
       - name: Upload diagnostics

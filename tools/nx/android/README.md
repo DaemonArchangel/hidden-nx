@@ -49,3 +49,6 @@ Full selected game object coverage verified: client 507/507, server 639/639 (run
 
 
 At bc4b32a all five locally built support archives passed ARM64 compilation. Full coverage now calls the support workflow at the same commit and links real archives with grouped lazy extraction before the strict shared-link attempt. Inspect the game-only and support-linked unresolved sets, new imports and linker map; no fake providers or unresolved suppression. Exact external APK ABI remains unknown.
+
+
+Correction after run 47209029735: the original VPC extractor missed two multi-file continuation groups (30 client and 27 server entries beyond each first entry). Counts 507/639 describe the former incomplete selection, not the full VPC inventory. The expanded parser now handles these declarations and fails on unsupported continuations; new full compile gate pending. Server support closure passed (686 to 421 raw unresolved names); client linker preflight exit 74 addressed with full ELF-header capture. No strict shared-link success yet.
