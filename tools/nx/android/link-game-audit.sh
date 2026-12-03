@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Audit real game object linkage. No fake providers or runnable payload.
 set -euo pipefail
+root="$(cd "$(dirname "$0")/../../.." && pwd)"
 side="$1"
 inputs="$(realpath "$2")"
 out="$(realpath -m "$3")"
@@ -64,10 +65,53 @@ PY
    sed -n '1,100p' "$out/relocatable.log"
    exit 1
  fi
- # First strict shared-library link attempt, only NDK system libraries.
- # Source SDK support and exact Android engine DSOs are not yet supplied.
- # Do not suppress undefined references and do not publish this output as a game DLL.
- if "$cc" -shared -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none -Wl,-soname,lib"$side".so -o "$out/work/lib$side.so" "$out/work/game-relocatable.o" -lm -ldl -lz -llog > "$out/shared-link.log" 2>&1; then
+ # Verify actual same-run SDK archives before lazy extraction.
+ libraries=(tier1 mathlib datatables)
+ if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls); fi
+ archives=()
+ : > "$out/support-archive-sha256.txt"
+ : > "$out/support-archive-definitions.txt"
+ for lib in "${libraries[@]}"; do
+   archive="$inputs/hidden-support-$lib-archive/lib$lib.a"
+   test -s "$archive"
+   "$bin/llvm-ar" t "$archive" > "$out/$lib-members.txt"
+   sed 's|/|__|g; s/$/.o/' "$root/tools/nx/android/support/$lib.txt" | LC_ALL=C sort > "$out/$lib-expected.txt"
+   LC_ALL=C sort "$out/$lib-members.txt" > "$out/$lib-actual.txt"
+   diff -u "$out/$lib-expected.txt" "$out/$lib-actual.txt"
+   "$bin/llvm-readelf" -h "$archive" > "$out/$lib-headers.txt"
+   test "$(grep -c 'Machine:.*AArch64' "$out/$lib-headers.txt")" = "$(wc -l < "$out/$lib-members.txt")"
+   test "$(grep -c 'Type:.*REL' "$out/$lib-headers.txt")" = "$(wc -l < "$out/$lib-members.txt")"
+   sha256sum "$archive" >> "$out/support-archive-sha256.txt"
+   "$bin/llvm-nm" --defined-only --extern-only --print-file-name "$archive" >> "$out/support-archive-definitions.txt"
+   archives+=("$archive")
+ done
+ # Grouped archive extraction resolves circular SDK dependencies without
+ # forcing unused code into the game or masking unresolved imports.
+ if "$bin/ld.lld" -r --error-limit=0 -Map="$out/support-link-map.txt" -o "$out/work/game-with-support.o" "$out/work/game-relocatable.o" --start-group "${archives[@]}" --end-group > "$out/support-link.log" 2>&1; then
+   echo "support-relocatable PASS" | tee -a "$out/link-summary.txt"
+ else
+   echo "support-relocatable FAIL" | tee -a "$out/link-summary.txt"
+   sed -n '1,100p' "$out/support-link.log"
+   exit 1
+ fi
+ "$bin/llvm-nm" --undefined-only "$out/work/game-with-support.o" > "$out/support-unresolved.txt"
+ "$bin/llvm-nm" --undefined-only --demangle "$out/work/game-with-support.o" > "$out/support-unresolved-demangled.txt"
+ python3 - "$out" <<'PY'
+import pathlib, sys
+out = pathlib.Path(sys.argv[1])
+def names(path):
+    return {line.split(None, 1)[1] for line in path.read_text().splitlines() if line.strip()}
+before = names(out / "unresolved.txt")
+after = names(out / "support-unresolved.txt")
+for file, values in [("resolved-by-support.txt", before-after), ("introduced-by-support.txt", after-before), ("remaining-after-support.txt", after)]:
+    (out / file).write_text("".join(name + "\n" for name in sorted(values)))
+message = f"game-only unresolved={len(before)}; resolved={len(before-after)}; new={len(after-before)}; remaining={len(after)}"
+print(message)
+with (out / "link-summary.txt").open("a") as f:
+    print(message, file=f)
+PY
+ # Strict shared-library link still requires all real engine/SDK providers.
+ if "$cc" -shared -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none -Wl,-soname,lib"$side".so -o "$out/work/lib$side.so" "$out/work/game-with-support.o" -lm -ldl -lz -llog > "$out/shared-link.log" 2>&1; then
    echo "shared-link PASS (ABI/runtime unverified)" | tee -a "$out/link-summary.txt"
    "$bin/llvm-readelf" -h -d -r -W "$out/work/lib$side.so" > "$out/shared-elf.txt"
    "$bin/llvm-nm" -D --defined-only "$out/work/lib$side.so" > "$out/shared-exports.txt"

@@ -46,3 +46,6 @@ Initial 11/11 real source objects PASS at 755692c (run 47200229969). Independent
 ## Link stage
 
 Full selected game object coverage verified: client 507/507, server 639/639 (run 47202665776). Green shards now retain real code objects stripped only of debug sections; link jobs verify exact shard membership and run strict relocatable and shared-library links. Expected unresolved SDK/engine dependencies will be reported without suppressing errors or adding fake providers. No playable DLL published. Exact APK fingerprints and matching support library ABI still needed.
+
+
+At bc4b32a all five locally built support archives passed ARM64 compilation. Full coverage now calls the support workflow at the same commit and links real archives with grouped lazy extraction before the strict shared-link attempt. Inspect the game-only and support-linked unresolved sets, new imports and linker map; no fake providers or unresolved suppression. Exact external APK ABI remains unknown.

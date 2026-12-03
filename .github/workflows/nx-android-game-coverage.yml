@@ -6,12 +6,16 @@ on:
       - '.github/workflows/nx-android-game-coverage.yml'
       - 'tools/nx/android/inventory-game-vpc.py'
       - 'tools/nx/android/link-game-audit.sh'
+      - 'tools/nx/android/support/**'
+      - '.github/workflows/nx-android-sdk-support.yml'
       - 'tools/nx/android/compile-game-probe.sh'
       - 'src/**'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  support:
+    uses: ./.github/workflows/nx-android-sdk-support.yml
   compile:
     runs-on: ubuntu-latest
     strategy:
@@ -115,7 +119,7 @@ jobs:
           raise SystemExit(int(failed))
 
   link-audit:
-    needs: [compile, summarize]
+    needs: [compile, summarize, support]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -138,6 +142,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: hidden-objects-${{ matrix.side }}-*
+          path: link-inputs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hidden-support-*-archive
           path: link-inputs
       - name: Audit real game object and strict shared library linkage
         shell: bash
