@@ -4,6 +4,17 @@
 
 Canonical game repository: https://github.com/DaemonArchangel/hidden-nx. Canonical native engine repository: https://github.com/DaemonArchangel/mellifera-engine (formerly Hidden-Engine/XOF-Engine). The rename does not change the project architecture, source baseline, game rules, stock-clock performance targets or repository history. Engine bring-up has progressed to selected linked foundation APIs and synchronous filesystem hardware validation. Full engine startup, VPK/async I/O, game-module integration, rendering, physics and gameplay remain unverified. Keep engine CI and game desktop CI separate; do not publish engine test binaries or original game assets from this public fork. The earlier engine-selection and SENX entries below are historical.
 
+## 2026-12-03 — Engine validation and game integration checkpoint
+
+Engine commit: [0c7b7b4](https://github.com/DaemonArchangel/mellifera-engine/commit/0c7b7b4f65495a5f4f8d2084344d3aa702ddd9d0). Engine handoff is authoritative for subsystem evidence.
+
+- Native platform services, selected foundation and synchronous filesystem passed on Switch.
+- MathLib: 20/20 hardware checks; real scalar and ARM SIMD operations. VPhysics: 91/91 checks including generated collision geometry/serialization, dynamic contacts and single fixed, ball-socket and ragdoll joints. No original desktop PHY compatibility or game-level physics claim.
+- Material/texture compilation: [run 47146555922](https://github.com/DaemonArchangel/mellifera-engine/actions/runs/47146555922), 44/44 entries across bitmap, VTF, ShaderLib, MaterialSystem and ShaderAPIEmpty. Combined bitmap/VTF closure and generated runtime probe are the current gate; not yet validated.
+- Game modules remain unbuilt for Horizon. Preserve the original desktop SDK and gameplay behavior. ShaderAPIEmpty is only a headless diagnostic boundary; it does not implement Hidden camouflage or rendering.
+- Next game-specific gate: audit actual VClient/ServerGameDLL interface versions and vtables against the pinned engine, then derive native HL2MP and HIDDEN module manifests from the existing VPC projects. Verify module factory registration, lifecycle, allocation boundaries, prediction and replicated entity layouts before attempting gameplay. Test original asset compatibility separately, using locally supplied content.
+- Stock-clock target and full-memory Horizon/Atmosphère test path remain unchanged. No playable NRO, performance estimate or game-side hardware test is justified yet.
+
 ## 2026-12-02 — Engine decision reopened (historical)
 
 SENX is retired as the preferred engine after the owner reported a failed gameinfo.txt startup, German-only experience and closed source. No working SENX baseline was established. The earlier SENX-specific instructions below are historical, not active tasks.
