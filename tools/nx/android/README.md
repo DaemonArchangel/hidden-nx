@@ -200,3 +200,6 @@ b7d4567 all four workflows green; particle core job 145184666036 passed. Add six
 
 
 d332524 four workflows green; all eight particle units and six registration definitions verified. Add pinned psheet.cpp to compile candidate with pre-allocation validation, 4-on-disk/2-in-memory bounds fix, fractional total time, initialized sample/fallback state and rejected-sheet cleanup. Host malformed/truncation tests added; real assets/runtime still unverified. No game-link admission or gate changes. CI pending.
+
+
+4596d21 individual particle sheet and host validation jobs green. Add pinned particle_sort.cpp with scalar bounded ARM64 render-list reference, thread-private storage and four unsorted batch end-pointer fixes; preserve legacy reverse iteration contract. Host math/order checks; SIMD optimization and actual rendering validation pending. Candidate compile-only, no gate changes.

@@ -152,6 +152,7 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/particles/builtin_particle_render_ops.cpp")" = 966b1550988d882b8bfe2beefc35c347d68489d1
     test "$(git hash-object "$up/engine/particles/psheet.h")" = 9614f75c9f548f2c1349f144049908d20a28520c
     test "$(git hash-object "$up/engine/particles/psheet.cpp")" = dfd243b7b3251d5c0d06eca2571df8f068d29c2e
+    test "$(git hash-object "$up/engine/particles/particle_sort.cpp")" = ecc5bb82ff43147c12122f52fc7bdf750116d622
     test "$(git hash-object "$up/engine/particles/random_floats.h")" = 8054e3da6a416bf9d73ba143c2a5471b10e03562
     test "$(git hash-object "$up/engine/particles/particles_internal.h")" = c327cbf0eafee5c00e8827e6c299e170fca41370
     sha256sum "$up/engine/particles/"*.h > "$out/donor-extra-header-sha256.txt"
@@ -159,6 +160,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     sha256sum "$up/engine/particles/particles.cpp" > "$out/adapted-particles-core-sha256.txt"
     python3 "$root/tools/nx/android/support/adapt-particle-sheet.py" "$up/engine/particles/psheet.cpp"
     sha256sum "$up/engine/particles/psheet.cpp" > "$out/adapted-particle-sheet-sha256.txt"
+    python3 "$root/tools/nx/android/support/adapt-particle-sort.py" "$up/engine/particles/particle_sort.cpp" "$up/engine/particles/builtin_particle_render_ops.cpp"
+    sha256sum "$up/engine/particles/particle_sort.cpp" "$up/engine/particles/builtin_particle_render_ops.cpp" > "$out/adapted-particle-sort-sha256.txt"
   fi
 fi
 python3 - "$header" <<'PY'
@@ -464,7 +467,7 @@ PY
     cat "$out/dmx-combined-references.txt"
   elif [[ "$side" == donor_particles_core ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/particles-definitions-demangled.txt"
-    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()' 'CSheet::CSheet(CUtlBuffer&)' 'CSheet::~CSheet()'; do
+    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()' 'CSheet::CSheet(CUtlBuffer&)' 'CSheet::~CSheet()' 'CParticleCollection::GetRenderList(IMatRenderContext*, bool, int*, CParticleVisibilityData*)'; do
       grep -Fq "$name" "$out/particles-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/particles-combined.o" "$out/objects/"*.o
@@ -478,7 +481,11 @@ PY
       echo "Unresolved particle sheet provider" >&2
       exit 1
     fi
-    echo "Particle core, six builtin registration families and sheet provider present; not admitted to game link"
+    if grep -F 'CParticleCollection::GetRenderList(' "$out/particles-combined-references.txt"; then
+      echo "Unresolved particle render list" >&2
+      exit 1
+    fi
+    echo "Particle core, six builtin families, sheet and render list providers present; not admitted to game link"
     cat "$out/particles-combined-references.txt"
   fi
 fi

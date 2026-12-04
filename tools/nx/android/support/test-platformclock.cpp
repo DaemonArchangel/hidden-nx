@@ -9,6 +9,7 @@
 #include "../../../../src/tier1/uniqueid_core_nx.h"
 #include "../../../../src/public/tier1/contextsort_nx.h"
 #include "../../../../src/public/particles/sheet_validate_nx.h"
+#include "../../../../src/public/particles/renderlist_core_nx.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -483,5 +484,24 @@ int main()
         assert(!validateSheet(bad));
     }
     std::puts("particle sheet version, fractional time, bounds, truncation and duplicate validation PASS");
+    using namespace hidden_nx_renderlist;
+    assert(DistanceKey(3,4,0,0)==25);
+    assert(DistanceKey(3,4,0,2)==49);
+    assert(DistanceKey(3,4,0,-2)==9);
+    assert(DistanceKey(0,0,0,2)==0);
+    assert(DistanceKey(INFINITY,0,0,0)==0);
+    assert(Alpha(1,1,false,0)==255);
+    assert(Alpha(0.5f,1,true,0.5f)==64);
+    assert(Alpha(2,2,false,1)==255);
+    assert(Alpha(-1,1,false,1)==0);
+    assert(Alpha(NAN,1,false,1)==0);
+    assert(Radius(4,true,0.5f)==2);
+    assert(Radius(INFINITY,false,1)==0);
+    struct Record { float m_flSortKey; int m_nIndex; };
+    Record records[] = {{4,2},{1,1},{4,0},{2,3}};
+    std::sort(records,records+4,hidden_nx_renderlist::Less<Record>{});
+    assert(records[0].m_nIndex==1 && records[1].m_nIndex==3 &&
+           records[2].m_nIndex==0 && records[3].m_nIndex==2);
+    std::puts("particle render reference distance, alpha, radius and order PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }
