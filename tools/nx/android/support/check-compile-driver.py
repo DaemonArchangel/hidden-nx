@@ -157,3 +157,40 @@ with tempfile.TemporaryDirectory() as directory:
     for rel in rels:
         assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
 print("Offline Steam context consistent guards, identity, delegates and backup PASS")
+
+# Exercise both target sides against real sources; only cloud sync and
+# timeline guards may change. The local achievement file path is untouched.
+optional = [code for cmd, code in blocks if "unexpected offline optional Steam anchor" in code]
+if len(optional) != 1:
+    raise SystemExit("offline optional Steam overlay missing or duplicated")
+for side in ("client", "server"):
+    with tempfile.TemporaryDirectory() as directory:
+        sdk = pathlib.Path(directory) / "src"
+        backup = pathlib.Path(directory) / "original"
+        rels = ("game/shared/achievementmgr.cpp", "game/client/steamshare.cpp")
+        for rel in rels:
+            target = sdk / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((root / "src" / rel).read_bytes())
+        command = [sys.executable, "-", str(sdk), str(backup), side]
+        subprocess.run(command, input=optional[0], text=True, check=True)
+        guard = b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+        source = (sdk / rels[0]).read_bytes()
+        original = (root / "src" / rels[0]).read_bytes()
+        assert source.count(guard) == 2
+        assert source.replace(b"#if !defined(NO_STEAM)" + guard, b"#ifndef NO_STEAM") == original
+        assert b"filesystem->WriteFile( szFilename, NULL, buf );" in source
+        assert source.count(b"SteamAPI_GetHSteamPipe()") == 2
+        assert (backup / rels[0]).read_bytes() == original
+        timeline = (sdk / rels[1]).read_bytes()
+        original_timeline = (root / "src" / rels[1]).read_bytes()
+        if side == "client":
+            assert timeline.count(guard) == 3
+            assert timeline.replace(guard, b"") == original_timeline
+            assert (backup / rels[1]).read_bytes() == original_timeline
+        else:
+            assert timeline == original_timeline
+            assert not (backup / rels[1]).exists()
+        assert subprocess.run(command, input=optional[0], text=True, capture_output=True).returncode != 0
+        assert (backup / rels[0]).read_bytes() == original
+print("Offline Steam Cloud and Timeline overlays, local file preservation and side isolation PASS")

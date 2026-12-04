@@ -348,6 +348,48 @@ patch("game/client/in_mouse.cpp", [
 ])
 PY
 fi
+# Steam Cloud is unavailable for offline Hidden-NX; preserve the local
+# achievement file and all existing gameplay/statistics code. Steam Timeline
+# is independently optional and must not register online event listeners.
+if [[ "$side" == client || "$side" == server ]]; then
+  python3 - "$src" "$up/original" "$side" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:3])
+side = sys.argv[3]
+guard = b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+def patch(rel, edits, expected_import=None):
+    path = root / rel
+    data = path.read_bytes()
+    if guard in data:
+        raise SystemExit(f"{rel}: offline optional Steam overlay already applied")
+    nl = b"\r\n" if b"\r\n" in data else b"\n"
+    if expected_import and data.count(expected_import) != 2:
+        raise SystemExit(f"{rel}: unexpected Steam Cloud call sites")
+    changed = data
+    for old, new, expected in edits:
+        old, new = old.replace(b"\n", nl), new.replace(b"\n", nl)
+        if changed.count(old) != expected:
+            raise SystemExit(f"{rel}: unexpected offline optional Steam anchor")
+        changed = changed.replace(old, new)
+    saved = backup / rel
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, saved)
+    path.write_bytes(changed)
+    print(f"Applied offline optional Steam compatibility: {rel}")
+cloud = [b"    if ( bPersistToSteamCloud )\n    {\n#ifndef NO_STEAM",
+         b"    if ( m_bPersistToSteamCloud )\n    {\n#ifndef NO_STEAM"]
+patch("game/shared/achievementmgr.cpp",
+      [(a, a.replace(b"#ifndef NO_STEAM", b"#if !defined(NO_STEAM)" + guard), 1) for a in cloud],
+      b"SteamAPI_GetHSteamPipe()")
+if side == "client":
+    patch("game/client/steamshare.cpp", [
+        (b"#if !defined( _X360 ) && !defined( NO_STEAM )",
+         b"#if !defined( _X360 ) && !defined( NO_STEAM )" + guard, 1),
+        (b"#if !defined( NO_STEAM )", b"#if !defined( NO_STEAM )" + guard, 2),
+    ])
+PY
+fi
 # The offline Hidden client must not initialize or register logon callbacks
 # against the desktop Steam SDK. Scope to CClientSteamContext, not NO_STEAM
 # globally: other game/engine Steam consumers remain subject to ABI review.
@@ -568,6 +610,22 @@ for unit in $units; do
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
+    if [[ "$unit" == game/shared/achievementmgr.cpp ]]; then
+      if grep -Eq "[[:space:]]SteamAPI_GetHSteamPipe$" "$out/$name-undefined.txt"; then
+        echo "Unexpected Steam Cloud pipe import" >&2
+        failed=1
+      else
+        echo "Offline achievement cloud pipe import audit PASS: $side"
+      fi
+    fi
+    if [[ "$side" == client && "$unit" == game/client/steamshare.cpp ]]; then
+      if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
+        echo "Unexpected Steam Timeline import" >&2
+        failed=1
+      else
+        echo "Offline Steam Timeline import audit PASS"
+      fi
+    fi
     if [[ "$side" == client && "$unit" == game/client/clientsteamcontext.cpp ]]; then
       if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
         echo "Unexpected online Steam context import" >&2
