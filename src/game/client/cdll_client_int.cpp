@@ -5,6 +5,9 @@
 // $NoKeywords: $
 //===========================================================================//
 #include "cbase.h"
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include "tier0/threadtools.h"
+#endif
 #include <crtmemdebug.h>
 #include "vgui_int.h"
 #include "clientmode.h"
@@ -872,6 +875,10 @@ ISourceVirtualReality *g_pSourceVR = NULL;
 //-----------------------------------------------------------------------------
 int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physicsFactory, CGlobalVarsBase *pGlobals )
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    // Bind the engine's game initialization thread, not the module loader.
+    DeclareCurrentThreadIsMainThread();
+#endif
 	InitCRTMemDebug();
 	MathLib_Init( 2.2f, 2.2f, 0.0f, 2.0f );
 

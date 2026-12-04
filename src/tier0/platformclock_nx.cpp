@@ -21,6 +21,7 @@ double g_ClockSpeedSecondsMultiplier = 1.0e-9;
 
 namespace
 {
+hidden_nx_clock::MainThreadIdentity g_mainThread;
 // Initialize on first use: callers during global construction are safe.
 hidden_nx_clock::Clock &ModuleClock()
 {
@@ -39,4 +40,14 @@ ThreadId_t ThreadGetCurrentId()
 {
     // Match the pinned donor POSIX definition and keep the full width.
     return static_cast<ThreadId_t>(pthread_self());
+}
+
+bool ThreadInMainThread()
+{
+    return g_mainThread.IsCurrent(ThreadGetCurrentId());
+}
+
+void DeclareCurrentThreadIsMainThread()
+{
+    g_mainThread.Declare(ThreadGetCurrentId());
 }

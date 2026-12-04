@@ -8,6 +8,25 @@ namespace hidden_nx_clock
 {
 constexpr uint64_t ticksPerSecond = 1000000000ULL;
 
+// Ownership is deliberately unbound until the engine calls game Init.
+// Zero is reserved for unbound and never matches a current thread.
+class MainThreadIdentity
+{
+public:
+    void Declare(uint64_t id)
+    {
+        if (!id)
+            abort();
+        __atomic_store_n(&id_, id, __ATOMIC_RELEASE);
+    }
+    bool IsCurrent(uint64_t id) const
+    {
+        return id != 0 && __atomic_load_n(&id_, __ATOMIC_ACQUIRE) == id;
+    }
+private:
+    uint64_t id_ = 0;
+};
+
 inline uint64_t MonotonicNanoseconds()
 {
     timespec now = {};

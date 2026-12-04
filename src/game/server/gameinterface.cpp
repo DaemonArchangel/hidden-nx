@@ -7,6 +7,9 @@
 //===========================================================================//
 
 #include "cbase.h"
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include "tier0/threadtools.h"
+#endif
 #include "gamestringpool.h"
 #include "mapentities_shared.h"
 #include "game.h"
@@ -570,6 +573,10 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 		CreateInterfaceFn physicsFactory, CreateInterfaceFn fileSystemFactory, 
 		CGlobalVars *pGlobals)
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    // Bind before tier connections and game-system startup.
+    DeclareCurrentThreadIsMainThread();
+#endif
 	ConnectTier1Libraries( &appSystemFactory, 1 );
 	ConnectTier2Libraries( &appSystemFactory, 1 );
 	ConnectTier3Libraries( &appSystemFactory, 1 );

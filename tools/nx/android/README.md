@@ -128,3 +128,6 @@ ef4dab1 TLS host sanitizer and both Switch wrapper variants verified green. New 
 
 
 78f262a RNG lane compiled successfully; full link audit pending. Add platformclock_nx with module-local monotonic elapsed timing, fixed nanosecond conversion factors, atomic 66 Hz benchmark clock and full-width POSIX thread ID. Host UBSan regression and ARM64 compile/link pending. Engine-wide main-thread identity and clock sharing remain unresolved; no gate relaxation or runnable payload.
+
+
+78f262a and a8e65ab all nine workflows passed. RNG strict 105/67, platform server strict 60; latest client detailed job not returned by first-page listing. Platform clock host UBSan passed; 1203/1203 game objects compile. Explicit Android game startup main-thread identity binding added in both modules; pre-init query false, no engine-wide identity claim. Host regression extended; CI pending, strict link still blocked.

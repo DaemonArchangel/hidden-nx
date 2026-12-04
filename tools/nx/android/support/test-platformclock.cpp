@@ -40,5 +40,25 @@ int main()
     assert(benchmark.Seconds() >= 0.0);
     benchmark.SetBenchmark(true);
     assert(benchmark.Microseconds() == 401030303);
-    std::puts("platform clock units, benchmark progression and concurrency PASS");
+    // Exercise full-width owner identity and acquire/release visibility.
+    MainThreadIdentity owner;
+    constexpr uint64_t mainId = 0x1234567800000001ULL;
+    constexpr uint64_t otherId = 0x8765432100000001ULL;
+    assert(!owner.IsCurrent(0));
+    assert(!owner.IsCurrent(mainId));
+    owner.Declare(mainId);
+    assert(owner.IsCurrent(mainId));
+    assert(!owner.IsCurrent(otherId)); // same low 32 bits
+    std::thread worker([&] {
+        assert(owner.IsCurrent(mainId));
+        assert(!owner.IsCurrent(otherId));
+        owner.Declare(otherId);
+        assert(owner.IsCurrent(otherId));
+    });
+    worker.join();
+    assert(!owner.IsCurrent(mainId));
+    assert(owner.IsCurrent(otherId));
+    owner.Declare(mainId);
+    assert(owner.IsCurrent(mainId));
+    std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }
