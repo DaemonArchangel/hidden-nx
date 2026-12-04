@@ -2,6 +2,7 @@
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
 #include "../../../../src/tier0/timestamplog_core_nx.h"
 #include "../../../../src/tier0/diagnostic_core_nx.h"
+#include "../../../../src/tier0/assertcontext_core_nx.h"
 #include <cstring>
 #include <cassert>
 #include <cstdio>
@@ -239,5 +240,41 @@ int main()
     assert(DiagnosticTest(diagnostic, sizeof(diagnostic), "%s", "%n literal"));
     assert(strcmp(diagnostic, "%n literal") == 0);
     std::puts("early diagnostic bounded formatting and literal payload PASS");
+    hidden_nx_assert::ContextStore contexts;
+    contexts.Set({2, "main.cpp", 123});
+    std::vector<std::thread> assertThreads;
+    for (int i = 0; i < 4; ++i)
+        assertThreads.emplace_back([&, i] {
+            const auto empty = contexts.Take();
+            assert(!empty.file && empty.line == 0);
+            for (int j = 0; j < 1000; ++j)
+            {
+                contexts.Set({2, "worker.cpp", i * 1000 + j});
+                std::this_thread::yield();
+                const auto current = contexts.Take();
+                assert(current.type == 2 && current.line == i * 1000 + j);
+                assert(strcmp(current.file, "worker.cpp") == 0);
+                assert(!contexts.Take().file);
+            }
+        });
+    for (auto &thread : assertThreads)
+        thread.join();
+    const auto mainContext = contexts.Take();
+    assert(mainContext.type == 2 && mainContext.line == 123 &&
+           strcmp(mainContext.file, "main.cpp") == 0);
+    assert(!contexts.Take().file);
+    using TestCallback = int (*)(int);
+    hidden_nx_assert::CallbackSlot<TestCallback> notify;
+    assert(!notify.Get());
+    const TestCallback increment = +[](int n) { return n + 1; };
+    const TestCallback decrement = +[](int n) { return n - 1; };
+    notify.Set(increment);
+    assert(notify.Get()(5) == 6);
+    std::thread change([&] { notify.Set(decrement); });
+    change.join();
+    assert(notify.Get()(5) == 4);
+    notify.Set(nullptr);
+    assert(!notify.Get());
+    std::puts("assertion context isolation, consumption and callback publication PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

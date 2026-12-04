@@ -161,3 +161,6 @@ d5b3af3 five workflows green, calendar host regression passed. Add timezone-inde
 
 
 fc25afa all five workflows green; timestamp log host and ARM64 compile checks passed. Add bounded early Msg/Warning/Log/Error and va_list counterparts through pinned wrapper __android_log_write, fatal abort and severity tags, with exact import review and host formatting regression. No general Spew callback/group/console dispatch yet; no strict gate or raw ceiling changes. CI pending.
+
+
+05f0b8c five workflows green; early diagnostic host/ARM64 checks passed. Add thread-private _SpewInfo/_SpewMessage context, atomic assertion notify registration, command-line hush query and headless dialog policy preserving Hidden's fatal assertion branch. Fatal assertion logs via Error and aborts. Full general Spew dispatch and device debugger/minidump support remain outstanding; no gate changes. CI pending.
