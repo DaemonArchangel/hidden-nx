@@ -209,3 +209,6 @@ d332524 four workflows green; all eight particle units and six registration defi
 
 
 973c69c all five workflows green; ten particle units plus dictionary/sheet/render tests verified. Admit complete particle archive to client grouped link, replace pthread_once with existing guarded-static TLS key initialization and audit absence of pthread_once. Exact reviewed client raw fmod import mapped by pinned wrapper (already approved on server); strict gate and ceilings unchanged. Server SWDS particle build remains outstanding. CI pending.
+
+
+3d1e31e client raw 165/strict 27 verified (47 old symbols resolved, new ThreadSleep only regression). Implement real zero-yield and EINTR-resuming millisecond sleep using existing reviewed imports. Add independent SWDS particle compile-only candidate using same pinned sources/adaptations for server; do not link it yet. No gate changes. CI pending.

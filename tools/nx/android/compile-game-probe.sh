@@ -32,7 +32,7 @@ git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine
 git -C "$up/engine" sparse-checkout init --no-cone
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
@@ -53,7 +53,7 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
       printf '/tier0/pch_tier0.h\n/public/tier0/vprof.h\n'
     elif [[ "$side" == donor_dmx ]]; then
       printf '/dmxloader/dmxserializationdictionary.h\n/public/dmxloader/dmxloader.h\n/public/datamodel/idatamodel.h\n'
-    elif [[ "$side" == donor_particles_core ]]; then
+    elif [[ "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
       printf '/public/particles/particles.h\n/particles/psheet.h\n/particles/random_floats.h\n/particles/particles_internal.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
@@ -67,7 +67,7 @@ test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
 python3 "$root/tools/nx/android/support/adapt-contextsort.py" "$src/public/tier1/UtlSortVector.h"
 sha256sum "$src/public/tier1/UtlSortVector.h" > "$out/contextsort-header-sha256.txt"
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
@@ -138,7 +138,7 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/dmxloader/dmxloadertext.cpp")" = d933a3be7330d5c8ec2ffdfefea591833f6dd4f9
     test "$(git hash-object "$up/engine/dmxloader/dmxserializationdictionary.cpp")" = 4e30efaef3aff3b55712728aa8f415fcfdcce50c
     sha256sum "$up/engine/dmxloader/dmxserializationdictionary.h" > "$out/donor-extra-header-sha256.txt"
-  elif [[ "$side" == donor_particles_core ]]; then
+  elif [[ "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
     # Hidden's particle layout is newer. Never replace it with donor headers.
     test "$(git hash-object "$src/public/particles/particles.h")" = 3a7977f4993692b5af43995a4c7b96c030b4529a
     test "$(git hash-object "$up/engine/public/particles/particles.h")" = 3fb9dfdf7f16e4d02faf96e22d7840aa1f0d8977
@@ -322,7 +322,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof|donor_dmx|donor_particles_core)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof|donor_dmx|donor_particles_core|donor_particles_server)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -332,6 +332,7 @@ tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones
   set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$root/tools/nx/android/support" -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
   if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
   if [[ "$side" == donor_dmx ]]; then set -- "$@" -DDMXLOADER_LIB=1; fi
+  if [[ "$side" == donor_particles_server ]]; then set -- "$@" -DSWDS; fi
   # Isolate exception-free profiler candidate; do not change game-wide flags.
   if [[ "$side" == donor_vprof ]]; then set -- "$@" -fno-exceptions; fi
   if [[ "$side" == jigglebones_client ]]; then
@@ -394,7 +395,7 @@ for unit in $units; do
     flags+=(-mno-outline-atomics)
   fi
   source="$src/$unit"
-  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core ]]; then
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]]; then
       source="$up/engine/$unit"
     fi
@@ -465,7 +466,7 @@ PY
     "$bin/llvm-nm" --undefined-only "$up/dmx-combined.o" > "$out/dmx-combined-raw.txt"
     echo "DMX real element lookup definitions present; admitted to client game link audit"
     cat "$out/dmx-combined-references.txt"
-  elif [[ "$side" == donor_particles_core ]]; then
+  elif [[ "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/particles-definitions-demangled.txt"
     for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()' 'CSheet::CSheet(CUtlBuffer&)' 'CSheet::~CSheet()' 'CParticleCollection::GetRenderList(IMatRenderContext*, bool, int*, CParticleVisibilityData*)' 'CParticleSystemMgr::RecreateDictionary()'; do
       grep -Fq "$name" "$out/particles-definitions-demangled.txt"
@@ -489,7 +490,11 @@ PY
       echo "Unexpected particle render list once dependency" >&2
       exit 1
     fi
-    echo "Particle core, six builtin families, sheet, render list and dictionary providers present; admitted to client game link audit"
+    if [[ "$side" == donor_particles_server ]]; then
+      echo "Dedicated-server particle candidate with SWDS; compile/import audit only"
+    else
+      echo "Particle core, six builtin families, sheet, render list and dictionary providers present; admitted to client game link audit"
+    fi
     cat "$out/particles-combined-references.txt"
   fi
 fi

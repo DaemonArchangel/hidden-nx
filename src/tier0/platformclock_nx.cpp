@@ -44,6 +44,12 @@ ThreadId_t ThreadGetCurrentId()
     return static_cast<ThreadId_t>(pthread_self());
 }
 
+void ThreadSleep(unsigned duration)
+{
+    if (!hidden_nx_clock::SleepMilliseconds(duration))
+        abort();
+}
+
 bool ThreadInMainThread()
 {
     return g_mainThread.IsCurrent(ThreadGetCurrentId());

@@ -3,10 +3,31 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <time.h>
+#include <errno.h>
+#include <sched.h>
 
 namespace hidden_nx_clock
 {
 constexpr uint64_t ticksPerSecond = 1000000000ULL;
+
+// Sleep independently of synthetic benchmark time. A zero request yields;
+// EINTR resumes only the remaining relative duration.
+inline bool SleepMilliseconds(unsigned duration)
+{
+    if (!duration)
+        return sched_yield() == 0;
+    timespec remaining = {static_cast<time_t>(duration / 1000u),
+                          static_cast<long>(duration % 1000u) * 1000000L};
+    for (;;)
+    {
+        timespec unslept = {};
+        if (nanosleep(&remaining, &unslept) == 0)
+            return true;
+        if (errno != EINTR)
+            return false;
+        remaining = unslept;
+    }
+}
 
 // Ownership is deliberately unbound until the engine calls game Init.
 // Zero is reserved for unbound and never matches a current thread.

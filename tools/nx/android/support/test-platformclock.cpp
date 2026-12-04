@@ -50,6 +50,11 @@ int main()
         previous = tick;
     }
     assert(now > 3000000000ULL);
+    assert(SleepMilliseconds(0));
+    const uint64_t sleepStart = MonotonicNanoseconds();
+    assert(SleepMilliseconds(12));
+    assert(MonotonicNanoseconds() - sleepStart >= 12000000ULL);
+    std::puts("ThreadSleep zero-yield and monotonic elapsed sleep PASS");
     Clock real(now - 2000000000ULL);
     assert(real.Seconds() >= 2.0);
     assert(real.Milliseconds() >= 2000);
