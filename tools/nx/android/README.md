@@ -131,3 +131,6 @@ ef4dab1 TLS host sanitizer and both Switch wrapper variants verified green. New 
 
 
 78f262a and a8e65ab all nine workflows passed. RNG strict 105/67, platform server strict 60; latest client detailed job not returned by first-page listing. Platform clock host UBSan passed; 1203/1203 game objects compile. Explicit Android game startup main-thread identity binding added in both modules; pre-init query false, no engine-wide identity claim. Host regression extended; CI pending, strict link still blocked.
+
+
+ce4ccad verified all five workflows green; main-thread host regression passed, client raw 235 / strict 100, server detailed count unavailable from listing. Added scratchalloc_nx real thread-private LIFO scratch allocations with stable nested pointers and pthread exit cleanup, host ASan/UBSan regression. Per-module allocation ownership and unload/performance remain unverified. No gate relaxation; CI pending, no runnable payload.
