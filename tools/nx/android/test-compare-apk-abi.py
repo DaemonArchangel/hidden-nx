@@ -127,6 +127,49 @@ class TestABI(unittest.TestCase):
         installed["libtier0.so"].pop("shared_service_symbols")
         self.assertEqual(status("g_pMemAlloc"), "metadata_unavailable")
 
+
+    def test_real_provider_selection_fails_closed(self):
+        spec = importlib.util.spec_from_file_location("prepare", pathlib.Path(__file__).with_name("prepare-core-providers.py"))
+        prepare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(prepare)
+        def module(name, names):
+            return {"name": name, "sha256": name, "soname": [name], "exports": names,
+                    "shared_service_symbols": {n: [{"name": n, "section": "12", "binding": "GLOBAL",
+                        "visibility": "DEFAULT", "kind": audit.CORE_SERVICE_TYPES[n],
+                        "size": 8 if audit.CORE_SERVICE_TYPES[n] == "OBJECT" else 32}] for n in names}}
+        engine = {"libraries": [module("libtier0.so", ["g_pMemAlloc", "CommandLine_Tier0"]),
+                                module("libvstdlib.so", ["KeyValuesSystem", "g_pThreadPool"])]}
+        game = {"libraries": [module(n, []) for n in audit.SIDES.values()]}
+        manifest = {"modules": ["libtier0.so", "libvstdlib.so", *audit.SIDES.values()], "host_imports": []}
+        unresolved = dict.fromkeys(audit.CORE_SERVICE_TYPES, "U")
+        def select():
+            return prepare.choose_providers(engine, game, manifest, unresolved, set())
+        selected, order = select()
+        self.assertEqual(order, ["libtier0.so", "libvstdlib.so"])
+        self.assertEqual(set(selected), set(unresolved))
+        for field, value in (("size", 4), ("binding", "WEAK"), ("visibility", "HIDDEN"), ("kind", "FUNC")):
+            entry = engine["libraries"][0]["shared_service_symbols"]["g_pMemAlloc"][0]
+            previous = entry[field]
+            entry[field] = value
+            with self.assertRaises(ValueError):
+                select()
+            entry[field] = previous
+        for exports, name in ((game["libraries"][0]["exports"], "g_pMemAlloc"),
+                              (engine["libraries"][1]["exports"], "g_pMemAlloc"),
+                              (engine["libraries"][1]["exports"], "g_pMemAlloc@@V1"),
+                              (manifest["host_imports"], "g_pMemAlloc")):
+            exports.append(name)
+            with self.assertRaises(ValueError):
+                select()
+            exports.pop()
+        engine["libraries"][0]["soname"] = []
+        with self.assertRaises(ValueError):
+            select()
+        engine["libraries"][0]["soname"] = ["libtier0.so"]
+        unresolved["g_pMemAlloc"] = "w"
+        with self.assertRaises(ValueError):
+            select()
+
     def test_bad_nm(self):
         with self.assertRaises(ValueError):
             audit.nm_names(" T defined\n")

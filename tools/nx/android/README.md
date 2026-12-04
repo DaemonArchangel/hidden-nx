@@ -290,3 +290,8 @@ c355290 all five workflows green, client strict 6/server 4; HTML previous client
 
 
 904b692 all five workflows green, strict 4/4 (no Steam), raw 147/144. Tightened strict and raw regression baseline to real current audit. APK inventory now captures detailed core service dynamic symbol metadata, and comparison reports function vs pointer-sized object shape evidence without treating name/shape matches as ABI proof. Regenerate inventory from original reference APKs; old inventories are explicitly metadata_unavailable. Provider integration and actual runtime remain outstanding.
+
+
+### Opt-in real-provider strict link audit
+
+Run the full game object coverage workflow manually with `link_mode: strict-reference` after configuring authorized private HTTPS reference download URLs in repository secrets `HIDDEN_NX_ENGINE_REFERENCE_URL` and `HIDDEN_NX_GAME_REFERENCE_URL` (do not commit or publish APKs). Exact fingerprints, wrapper module set, symbol shapes and unique unchanged-module ownership are required. Actual selected DSOs are passed to the strict NDK link; dynamic imports and relocation types are checked afterwards. CI uploads diagnostics only, not APKs, providers or candidate libraries. A pass would demonstrate strict reference linkage and supported relocation shape, not vtable compatibility, loader success or a runnable Switch build. Normal regression mode remains unchanged.

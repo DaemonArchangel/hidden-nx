@@ -11,6 +11,7 @@ on:
       - 'tools/nx/android/test-classify-link-blockers.py'
       - 'tools/nx/android/known-link-blockers.json'
       - 'tools/nx/android/inventory-apks.py'
+      - 'tools/nx/android/prepare-core-providers.py'
       - 'tools/nx/android/compare-apk-abi.py'
       - 'tools/nx/android/test-compare-apk-abi.py'
       - 'tools/nx/android/wrapper-symbol-contract.json'
@@ -24,10 +25,10 @@ on:
   workflow_dispatch:
     inputs:
       link_mode:
-        description: 'Strict requires actual shared linkage; regression checks known dependency debt only'
+        description: 'Strict-reference uses authorized pinned APK providers; strict is standalone; regression checks dependency debt'
         required: true
         type: choice
-        options: [strict, regression]
+        options: [strict, strict-reference, regression]
         default: strict
 permissions:
   contents: read
@@ -151,6 +152,26 @@ jobs:
         with:
           pattern: hidden-support-*-archive
           path: link-inputs
+      - name: Fetch authorized pinned reference APKs (manual strict-reference only)
+        if: github.event_name == 'workflow_dispatch' && inputs.link_mode == 'strict-reference'
+        shell: bash
+        env:
+          ENGINE_REFERENCE_URL: ${{ secrets.HIDDEN_NX_ENGINE_REFERENCE_URL }}
+          GAME_REFERENCE_URL: ${{ secrets.HIDDEN_NX_GAME_REFERENCE_URL }}
+        run: |
+          set -euo pipefail
+          : "${ENGINE_REFERENCE_URL:?configure authorized engine reference URL secret}"
+          : "${GAME_REFERENCE_URL:?configure authorized game reference URL secret}"
+          umask 077
+          mkdir -p "$RUNNER_TEMP/hidden-reference"
+          for role in engine game; do
+            if [[ "$role" == engine ]]; then url="$ENGINE_REFERENCE_URL"; else url="$GAME_REFERENCE_URL"; fi
+            if ! curl --fail --silent --location --proto '=https' --proto-redir '=https' --max-time 300 --max-filesize 1073741824 --output "$RUNNER_TEMP/hidden-reference/$role.apk" "$url"; then
+              echo "Authorized $role reference download failed" >&2
+              exit 1
+            fi
+          done
+          printf 'HIDDEN_NX_ENGINE_APK=%s\nHIDDEN_NX_GAME_APK=%s\n' "$RUNNER_TEMP/hidden-reference/engine.apk" "$RUNNER_TEMP/hidden-reference/game.apk" >> "$GITHUB_ENV"
       - name: Audit real game objects and final link readiness
         shell: bash
         env:
@@ -168,4 +189,5 @@ jobs:
           path: |
             link-diagnostics/*.txt
             link-diagnostics/*.log
+            link-diagnostics/reference-provider-plan.json
           if-no-files-found: error

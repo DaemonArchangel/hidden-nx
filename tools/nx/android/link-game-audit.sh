@@ -6,7 +6,7 @@ side="$1"
 inputs="$(realpath "$2")"
 out="$(realpath -m "$3")"
 mode="${4:-strict}"
-case "$mode" in regression|strict) ;; *) echo "Invalid link mode: $mode"; exit 2;; esac
+case "$mode" in regression|strict|strict-reference) ;; *) echo "Invalid link mode: $mode"; exit 2;; esac
 case "$side" in client|server) ;; *) exit 2;; esac
 mkdir -p "$out" "$out/work"
 bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -147,7 +147,26 @@ with (out / "link-summary.txt").open("a") as f:
     print(message, file=f)
 PY
  # Strict shared-library link still requires all real engine/SDK providers.
- if "$cc" -shared -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none -Wl,-soname,lib"$side".so -o "$out/work/lib$side.so" "$out/work/game-with-support.o" -lm -ldl -lz -llog > "$out/shared-link.log" 2>&1; then
+ provider_args=()
+ if [[ "$mode" == strict-reference ]]; then
+   : "${HIDDEN_NX_ENGINE_APK:?authorized reference engine APK required}"
+   : "${HIDDEN_NX_GAME_APK:?authorized reference game APK required}"
+   python3 "$root/tools/nx/android/prepare-core-providers.py" prepare \
+     --engine "$HIDDEN_NX_ENGINE_APK" --game "$HIDDEN_NX_GAME_APK" \
+     --unresolved "$out/support-unresolved.txt" --visible "$out/candidate-visible-definitions.txt" \
+     --directory "$out/work/reference-providers" --report "$out/reference-provider-plan.json" \
+     --order "$out/reference-provider-order.txt"
+   provider_args+=(-Wl,--no-as-needed)
+   while IFS= read -r name; do
+     provider_args+=("$out/work/reference-providers/$name")
+   done < "$out/reference-provider-order.txt"
+   provider_args+=(-Wl,--as-needed)
+ fi
+ if "$cc" -shared -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none -Wl,-soname,lib"$side".so -o "$out/work/lib$side.so" "$out/work/game-with-support.o" "${provider_args[@]}" -lm -ldl -lz -llog > "$out/shared-link.log" 2>&1; then
+   if [[ "$mode" == strict-reference ]]; then
+     python3 "$root/tools/nx/android/prepare-core-providers.py" check \
+       --candidate "$out/work/lib$side.so" --report "$out/reference-provider-plan.json"
+   fi
    echo "shared-link PASS (ABI/runtime unverified)" | tee -a "$out/link-summary.txt"
    "$bin/llvm-readelf" -h -d -r -W "$out/work/lib$side.so" > "$out/shared-elf.txt"
    "$bin/llvm-nm" -D --defined-only "$out/work/lib$side.so" > "$out/shared-exports.txt"
