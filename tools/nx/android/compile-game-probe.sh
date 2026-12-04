@@ -348,6 +348,35 @@ patch("game/client/in_mouse.cpp", [
 ])
 PY
 fi
+# The only private particle pool creation is TF_CLIENT_DLL/IsX360.
+# Hidden-NX retains the shared parallel processor; it never owns those pools.
+if [[ "$side" == client ]]; then
+  python3 - "$src" "$up/original" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+rel = "game/client/particlemgr.cpp"
+path = root / rel
+data = path.read_bytes()
+newline = b"\r\n" if b"\r\n" in data else b"\n"
+def lines(value):
+    return value.encode("ascii").replace(b"\n", newline)
+creation = lines("#ifdef TF_CLIENT_DLL\n\tif ( IsX360() )")
+old = lines("\tif ( m_pThreadPool[0] )\n\t{\n\t\tm_pThreadPool[0]->Stop();\n\t\tDestroyThreadPool( m_pThreadPool[0] );\n\t\tm_pThreadPool[0] = NULL;\n\t}\n\tif ( m_pThreadPool[1] )\n\t{\n\t\tm_pThreadPool[1]->Stop();\n\t\tDestroyThreadPool( m_pThreadPool[1] );\n\t\tm_pThreadPool[1] = NULL;\n\t}")
+if b"Hidden never creates the Xbox TF private pools." in data or data.count(creation) != 1 or data.count(old) != 1:
+    raise SystemExit("unexpected private particle pool ownership anchor")
+if data.count(b"CreateThreadPool()") != 2 or data.count(b"DestroyThreadPool(") != 2:
+    raise SystemExit("additional private particle pool lifecycle requires review")
+if data.count(b"m_pThreadPool[0] = 0;") != 1 or data.count(b"m_pThreadPool[1] = 0;") != 1:
+    raise SystemExit("private particle pool initialization changed")
+new = lines("#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && !defined(TF_CLIENT_DLL))\n") + old + lines("\n#else\n\t// Hidden never creates the Xbox TF private pools. The shared pool is engine-owned.\n\tAssert( !m_pThreadPool[0] && !m_pThreadPool[1] );\n#endif")
+saved = backup / rel
+if not saved.exists():
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, saved)
+path.write_bytes(data.replace(old, new, 1))
+print("Applied Hidden-NX private particle pool teardown isolation")
+PY
+fi
 # Hidden-NX 1.0 is an offline game, not a Source VCR recording/playback
 # target. Scope this to the three audited server TUs; do not define NO_VCR
 # globally (its calendar fallback returns invalid zeroed dates).
@@ -492,6 +521,14 @@ for unit in $units; do
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
+    if [[ "$side" == client && "$unit" == game/client/particlemgr.cpp ]]; then
+      if grep -Eq "[[:space:]]DestroyThreadPool$" "$out/$name-undefined.txt"; then
+        echo "Unexpected private particle pool teardown import" >&2
+        failed=1
+      else
+        echo "Private particle pool teardown import audit PASS"
+      fi
+    fi
     if [[ "$side" == server ]]; then
       case "$unit" in
         game/server/ai_basenpc.cpp|game/server/physics_main.cpp|game/server/vscript_server.cpp)

@@ -101,3 +101,30 @@ with tempfile.TemporaryDirectory() as directory:
     for rel in files:
         assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
 print("Offline VCR overlay, exact anchors, backup integrity and reapplication rejection PASS")
+
+# Exercise the private particle-pool lifecycle overlay against real source.
+particle = [code for cmd, code in blocks if "unexpected private particle pool ownership anchor" in code]
+if len(particle) != 1:
+    raise SystemExit("particle pool overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    rel = "game/client/particlemgr.cpp"
+    target = sdk / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    original = (root / "src" / rel).read_bytes()
+    target.write_bytes(original)
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=particle[0], text=True, check=True)
+    updated = target.read_bytes()
+    assert (backup / rel).read_bytes() == original
+    assert updated.count(b"DestroyThreadPool(") == 2
+    assert b"#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && !defined(TF_CLIENT_DLL))" in updated
+    assert b"Assert( !m_pThreadPool[0] && !m_pThreadPool[1] );" in updated
+    assert updated.count(b"ParallelProcess(") == original.count(b"ParallelProcess(")
+    assert updated.count(b"processor.Run(") == original.count(b"processor.Run(")
+    # Reject another application rather than stacking guards.
+    # The driver must verify the exact unguarded lifecycle.
+    assert subprocess.run(command, input=particle[0], text=True, capture_output=True).returncode != 0
+    assert (backup / rel).read_bytes() == original
+print("Private particle pool ownership, teardown guard and shared parallel processing PASS")

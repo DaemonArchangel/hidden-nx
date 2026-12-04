@@ -263,3 +263,6 @@ b140ca7 baseline green, remaining push workflows pending at inspection. Extend m
 
 
 20f3155 compile driver shell syntax regression caused four downstream CI failures before compilation. Rebuild from green 1262b25 with only literal VCR overlay/audit insertions; verify reversible insertion and real-source offline overlay in preflight. No gate changes. CPU/server counts unchanged until corrected CI completes.
+
+
+b676e13 all applicable workflows green; VCR server import isolation verified, client strict 16/server 13. Guard unused Xbox TF private particle pool teardown in Android ARM64 Hidden non-TF only; preserve actual shared pool simulation and other platforms. Real-source preflight and exact DestroyThreadPool import check. Target client strict 15/server 13, CI pending. Shared threadpool ABI remains outstanding; gates unchanged.
