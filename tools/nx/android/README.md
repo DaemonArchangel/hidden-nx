@@ -248,3 +248,6 @@ d0eda54 all applicable workflows green; all nine VTF/bitmap/TGA units and host d
 
 
 8e17674 all applicable workflows green, client strict 18/server 14. Add GetCPUInformation using Hidden's ABI and checked guest /proc/cpuinfo parsing; three original Switch guest cores (six Switch 2), conservative one-core fallback, stable ARM identity, no fabricated x86 features or CPU speed. m_Speed=0 unknown; GetCPUFrequencyResults and consumers assuming positive speed need review before runtime. Existing native imports only, gate unchanged. CI pending.
+
+
+839ec9c all applicable workflows green; client strict 17/server strict 14. Link audits now emit archive member undefined references and standalone report attributes exact remaining C-linkage names to game objects and potential archive members (not proof of extraction). Older coverage runs still support game-only attribution. Pinned loader cross-module resolution means strict NDK failure alone does not establish missing native provider; review actual ABI and shared ownership before resolving engine singletons. No gate changes. CI pending.

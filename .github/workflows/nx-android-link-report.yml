@@ -93,6 +93,57 @@ jobs:
               return p.read_text(encoding="utf-8")
           def clean(line):
               return "".join(c if c.isprintable() else repr(c)[1:-1] for c in line)
+          # nm -A output: object.o: U name or archive.a(member.o): U name.
+          # For current C-linkage blockers exact raw names equal linker names.
+          # Do not attribute a mangled symbol to a guessed demangled overload.
+          nm_record = re.compile(r"^(.+):\s+([Uwv])\s+(\S+)\s*$")
+          def consumers(directory, name, wanted, optional=False):
+              p = directory / name
+              if optional and not p.exists():
+                  return None
+              if p.is_symlink() or not p.is_file() or p.stat().st_size > 128*1024*1024:
+                  raise SystemExit(f"missing or invalid reference inventory: {p}")
+              result = {symbol: set() for symbol in wanted}
+              records = 0
+              with p.open(encoding="utf-8") as source:
+                  for line in source:
+                      match = nm_record.fullmatch(line.rstrip("\r\n"))
+                      if not match:
+                          continue
+                      records += 1
+                      owner, binding, symbol = match.groups()
+                      if symbol in result:
+                          result[symbol].add((owner, binding))
+              if not records:
+                  raise SystemExit(f"no recognized nm records: {p}")
+              return result
+          def print_consumers(side, directory, strict, raw):
+              wanted = set(strict) & set(raw)
+              if not wanted:
+                  return
+              game = consumers(directory, "references.txt", wanted)
+              archives = consumers(directory, "support-archive-references.txt", wanted, optional=True)
+              print(f"{side}: BEGIN exact-name consumer inventory")
+              for symbol in sorted(wanted):
+                  rows = sorted(game[symbol])
+                  print(f"  consumer symbol: {clean(symbol)}; game_objects={len(rows)}")
+                  for owner, binding in rows[:40]:
+                      print(f"    game {binding}: {clean(owner)}")
+                  if len(rows)>40:
+                      print(f"    {len(rows)-40} additional game references in artifact")
+                  if archives is not None:
+                      rows = sorted(archives[symbol])
+                      print(f"    archive_member_candidates={len(rows)} (may not be extracted)")
+                      for owner, binding in rows[:40]:
+                          print(f"    archive {binding}: {clean(owner)}")
+                      if len(rows)>40:
+                          print(f"    {len(rows)-40} additional archive references in artifact")
+              if archives is None:
+                  print("  archive references unavailable in this older coverage artifact")
+              print(f"{side}: END exact-name consumer inventory")
+          # Verify parsing with representative llvm-nm path and archive syntax.
+          assert nm_record.fullmatch("game__client__test.cpp.o:         U GetCPUFrequencyResults").groups() == ("game__client__test.cpp.o", "U", "GetCPUFrequencyResults")
+          assert nm_record.fullmatch("/tmp/libtier1.a(member.o):         U g_pMemAlloc").groups() == ("/tmp/libtier1.a(member.o)", "U", "g_pMemAlloc")
           incomplete = False
           for side in ("client", "server"):
               directory = root / f"hidden-link-{side}-diagnostics"
@@ -147,6 +198,7 @@ jobs:
               for symbol in raw:
                   print("  import: " + clean(symbol))
               print(f"{side}: END raw imports")
+              print_consumers(side, directory, strict, raw)
               summary.append(f"| {side} | {len(raw)} | {len(strict)} | {status} |")
           summary.extend(["", "A green coverage regression does not imply a runnable library."])
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:

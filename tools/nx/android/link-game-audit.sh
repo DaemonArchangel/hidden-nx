@@ -89,6 +89,7 @@ PY
  archives=()
  : > "$out/support-archive-sha256.txt"
  : > "$out/support-archive-definitions.txt"
+ : > "$out/support-archive-references.txt"
  for lib in "${libraries[@]}"; do
    archive="$inputs/hidden-support-$lib-archive/lib$lib.a"
    test -s "$archive"
@@ -101,6 +102,7 @@ PY
    test "$(grep -c 'Type:.*REL' "$out/$lib-headers.txt")" = "$(wc -l < "$out/$lib-members.txt")"
    sha256sum "$archive" >> "$out/support-archive-sha256.txt"
    "$bin/llvm-nm" --defined-only --extern-only --print-file-name "$archive" >> "$out/support-archive-definitions.txt"
+   "$bin/llvm-nm" --undefined-only --print-file-name "$archive" >> "$out/support-archive-references.txt"
    archives+=("$archive")
  done
  # Grouped archive extraction resolves circular SDK dependencies without
