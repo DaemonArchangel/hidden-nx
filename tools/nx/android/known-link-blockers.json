@@ -364,6 +364,12 @@
         "pow",
         "powf",
         "printf",
+        "pthread_cond_broadcast",
+        "pthread_cond_destroy",
+        "pthread_cond_init",
+        "pthread_cond_signal",
+        "pthread_cond_timedwait",
+        "pthread_cond_wait",
         "pthread_getspecific",
         "pthread_key_create",
         "pthread_key_delete",
@@ -705,6 +711,12 @@
         "pow",
         "powf",
         "printf",
+        "pthread_cond_broadcast",
+        "pthread_cond_destroy",
+        "pthread_cond_init",
+        "pthread_cond_signal",
+        "pthread_cond_timedwait",
+        "pthread_cond_wait",
         "pthread_getspecific",
         "pthread_key_create",
         "pthread_key_delete",
@@ -782,5 +794,19 @@
       "_ZNK16CThreadLocalBase3GetEv"
     ],
     "note": "Exact post-support raw names captured from logs. Only reviewed host imports replace four TLS names; strict undefined gate retained. No binary or ABI certification."
+  },
+  "event_host_review": {
+    "source_commit": "63b99f250c36908f08d9c961a99c821846b8b093",
+    "source_run": 47252096209,
+    "host_imports": [
+      "pthread_cond_broadcast",
+      "pthread_cond_destroy",
+      "pthread_cond_init",
+      "pthread_cond_signal",
+      "pthread_cond_timedwait",
+      "pthread_cond_wait"
+    ],
+    "wrapper_revision": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "note": "Explicitly reviewed six pthread condition imports for local event implementation. No new strict error names allowed; raw numerical ceilings unchanged."
   }
 }

@@ -110,3 +110,6 @@ Exact raw-name gate passed dfc6ef9 coverage (24 jobs); TLS strict debt 138 clien
 
 
 Spin RW lock e8bde9f verified all workflows green; raw 260/217 and strict undefined 134/93 (client/server). Added Android-only blocking CThreadRWLock implementation using Hidden's existing reader/event/mutex paths, support lane threadrwlock_nx. Event provider and runtime ABI remain unverified; exact raw and strict gates unchanged. CI pending, no final payload.
+
+
+63b99f2 all compilation and desktop build passed; strict regression identified new CThreadEvent Reset/Wait dependencies on both sides. Add local Android synchronization/event implementation with pthread-backed predicates, reset behavior, timed waits, exact storage/timeout assertions; reviewed six condition-variable host names against pinned wrapper, raw count ceilings and strict linker error allowlist unchanged. New threadevent_nx archive pending CI. Runtime event semantics and cross-module object ownership remain unverified.
