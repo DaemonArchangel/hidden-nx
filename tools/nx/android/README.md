@@ -227,3 +227,6 @@ c058f54 all applicable workflows green, client raw 166/strict 24, server raw 154
 
 
 ee5353b all triggered workflows green; VTF factory/deserializer/float resampler candidate verified. Add exact packed disk layout assertion and bounded full mip chain/resource sizes, offset/declared header checks and regression tests. Per-allocation INT_MAX/16 limit protects donor signed reuse heuristic; unusual oversized assets may be rejected. Pixel conversion providers and actual texture/runtime verification remain outstanding. Compile-only, gates unchanged.
+
+
+5df7047 all applicable workflows green, VTF layout/bounds verified. Add pinned ImageByteSwap.cpp and required symbol checks, adapt resampler scratch ownership, gamma tables and bounded allocation arithmetic; fix inverse-filter leak, reject unsupported HDR volume inputs. Per-call filter construction is a correctness baseline, performance and actual texture outputs unverified. Color conversion/stb dependency and game-link admission outstanding. No gate changes.

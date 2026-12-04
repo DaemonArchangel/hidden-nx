@@ -1,5 +1,6 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
 #include "../../../../src/public/vtf/vtf_bounds_nx.h"
+#include "../../../../src/public/bitmap/resample_bounds_nx.h"
 #include "../../../../src/tier0/processstatus_core_nx.h"
 #include "../../../../src/public/tier0/fasttimer_units_nx.h"
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
@@ -99,6 +100,15 @@ int main()
     assert(!ValidOffset(79,80,100,true) && !ValidOffset(UINT64_MAX,80,100,true));
     assert(Range(80,16,96) && !Range(80,17,96) && !Range(UINT64_MAX,2,96));
     std::puts("VTF packed resource bounds, mip chain size and overflow PASS");
+    using namespace hidden_nx_resample;
+    assert(ImageSize(4096,4096,1,4));
+    assert(!ImageSize(4096,4096,2,4));
+    assert(!ImageSize(INT_MAX,INT_MAX,INT_MAX,16));
+    assert(!ImageSize(0,1,1,4) && !ImageSize(1,-1,1,4));
+    assert(KernelSize(384,384,1));
+    assert(!KernelSize(4096,4096,1));
+    assert(Gamma(2.2f,1) && !Gamma(0,1) && !Gamma(NAN,1) && !Gamma(1,INFINITY));
+    std::puts("bitmap resampler scratch and gamma bounds PASS");
     Clock real(now - 2000000000ULL);
     assert(real.Seconds() >= 2.0);
     assert(real.Milliseconds() >= 2000);

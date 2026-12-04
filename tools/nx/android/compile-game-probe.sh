@@ -139,6 +139,9 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/vtf/cvtf.h")" = ebf6adbf93dae41904a045595e11f4720b9acf6f
     test "$(git hash-object "$up/engine/vtf/s3tc_decode.h")" = 5cee891978a259e9859c70c3e6883154bc2b3cc7
     test "$(git hash-object "$up/engine/bitmap/resample.cpp")" = e27885c9e613c17d6dc8b0c21f5825a5d36ab749
+    test "$(git hash-object "$up/engine/bitmap/ImageByteSwap.cpp")" = 44fc5fa662727289b3f45ad5a39fd0e0e6e67e05
+    python3 "$root/tools/nx/android/support/adapt-resample.py" "$up/engine/bitmap/resample.cpp"
+    sha256sum "$up/engine/bitmap/resample.cpp" > "$out/adapted-resample-sha256.txt"
     test "$(git hash-object "$src/public/mathlib/compressed_vector.h")" = ad2f95d1de8adfde10047fb15fb120e7f5da2bf1
     test "$(git hash-object "$up/engine/public/mathlib/compressed_vector.h")" = 78233beaeb2c30028673054ba4d12b75bb344a95
     python3 "$root/tools/nx/android/support/adapt-vtf.py" "$up/engine/vtf/vtf.cpp"
@@ -478,7 +481,7 @@ PY
     cat "$out/vprof-combined-references.txt"
   elif [[ "$side" == donor_vtf ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vtf-definitions-demangled.txt"
-    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)'; do
+    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)'; do
       grep -Fq "$name" "$out/vtf-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/vtf-combined.o" "$out/objects/"*.o
