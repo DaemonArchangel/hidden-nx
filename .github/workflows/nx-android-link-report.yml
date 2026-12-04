@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Successful full game object coverage run ID"
+        description: "Completed full game object coverage run ID (success or failure)"
         required: true
         type: string
 
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   report:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || ((github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/440126086/runs?branch=nx-android-compat&status=success&event=push&per_page=1" --jq '.workflow_runs[0].id')"
+            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/440126086/runs?branch=nx-android-compat&status=completed&event=push&per_page=1" --jq '.workflow_runs[0].id')"
             printf 'RUN_ID=%s\n' "$RUN_ID" >> "$GITHUB_ENV"
           fi
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
@@ -47,13 +47,15 @@ jobs:
               and data["head_repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
               and data["event"] == "push"
               and data["status"] == "completed"
-              and data["conclusion"] == "success"
+              and data["conclusion"] in ("success", "failure")
               and re.fullmatch(r"[0-9a-f]{40}", data["head_sha"])
           ):
-              raise SystemExit("not a successful same-repository coverage push")
+              raise SystemExit("not a completed same-repository coverage push")
           print("Coverage commit:", data["head_sha"])
+          print("Coverage conclusion:", data["conclusion"])
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("sha=" + data["head_sha"], file=output)
+              print("conclusion=" + data["conclusion"], file=output)
           PY
       - name: Download same-run linker diagnostics
         uses: actions/download-artifact@v4
@@ -66,6 +68,7 @@ jobs:
       - name: Print exact client and server blocker inventories
         env:
           COVERAGE_SHA: ${{ steps.source.outputs.sha }}
+          COVERAGE_CONCLUSION: ${{ steps.source.outputs.conclusion }}
           REPORT_ROOT: ${{ runner.temp }}/link-report
         shell: bash
         run: |
@@ -78,6 +81,7 @@ jobs:
               "",
               f"Coverage run: {os.environ['RUN_ID']}",
               f"Commit: {os.environ['COVERAGE_SHA']}",
+              f"Coverage conclusion: {os.environ['COVERAGE_CONCLUSION']}",
               "",
               "| Side | Raw unresolved | Strict undefined | Shared link |",
               "|---|---:|---:|---|",
@@ -89,23 +93,51 @@ jobs:
               return p.read_text(encoding="utf-8")
           def clean(line):
               return "".join(c if c.isprintable() else repr(c)[1:-1] for c in line)
+          incomplete = False
           for side in ("client", "server"):
               directory = root / f"hidden-link-{side}-diagnostics"
-              raw = sorted(set(read(directory, "remaining-after-support.txt").splitlines()) - {""})
-              state = read(directory, "link-summary.txt")
+              try:
+                  state = read(directory, "link-summary.txt")
+              except (OSError, SystemExit) as error:
+                  print(f"{side}: audit unavailable: {clean(str(error))}")
+                  summary.append(f"| {side} | — | — | AUDIT UNAVAILABLE |")
+                  incomplete = True
+                  continue
+              print(f"{side}: BEGIN link summary")
+              for line in state.splitlines():
+                  print("  state: " + clean(line))
+              print(f"{side}: END link summary")
+              raw = []
               strict = []
+              if (directory / "remaining-after-support.txt").is_file():
+                  raw = sorted(set(read(directory, "remaining-after-support.txt").splitlines()) - {""})
+              else:
+                  incomplete = True
               if "shared-link PASS (ABI/runtime unverified)" in state:
                   status = "PASS (runtime unverified)"
               elif "shared-link FAIL" in state:
                   errors = read(directory, "strict-link-errors.txt")
                   strict = sorted(set(re.findall(r"^ld\.lld: error: undefined symbol: (.+)$", errors, re.M)))
-                  result = read(directory, "dependency-regression.txt").splitlines()[0]
-                  match = re.fullmatch(r"BLOCKED: known unresolved dependencies; NOT a linked or runnable build; strict undefined diagnostics=(\d+); raw unresolved=(\d+)", result)
-                  if not match or (int(match[1]), int(match[2])) != (len(strict), len(raw)):
+                  result = read(directory, "dependency-regression.txt").splitlines()
+                  match = re.fullmatch(r"(REGRESSION|BLOCKED: known unresolved dependencies; NOT a linked or runnable build); strict undefined diagnostics=(\d+); raw unresolved=(\d+)", result[0])
+                  if not match or (int(match[2]), int(match[3])) != (len(strict), len(raw)):
                       raise SystemExit(f"{side}: inconsistent regression inventory")
-                  status = "BLOCKED"
+                  status = "REGRESSION" if match[1] == "REGRESSION" else "BLOCKED"
+                  for line in result[1:]:
+                      if line:
+                          print(f"{side}: regression reason: " + clean(line))
+                  for line in errors.splitlines():
+                      if not line.startswith("ld.lld: error: undefined symbol: "):
+                          print(f"{side}: linker diagnostic: " + clean(line))
+                  if status == "REGRESSION" and os.environ["COVERAGE_CONCLUSION"] != "failure":
+                      raise SystemExit("successful coverage contains a linker regression")
               else:
-                  raise SystemExit(f"{side}: no recognized shared link result")
+                  status = "INCOMPLETE"
+                  incomplete = True
+                  for name in ("relocatable.log", "support-link.log", "object-verification.log"):
+                      if (directory / name).is_file():
+                          for line in read(directory, name).splitlines()[:100]:
+                              print(f"{side}: {name}: " + clean(line))
               print(f"{side}: raw={len(raw)} strict={len(strict)} shared={status}")
               print(f"{side}: BEGIN strict symbols")
               for symbol in strict:
@@ -119,4 +151,6 @@ jobs:
           summary.extend(["", "A green coverage regression does not imply a runnable library."])
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
               print("\n".join(summary), file=output)
+          if incomplete:
+              raise SystemExit("one or more link audits incomplete")
           PY

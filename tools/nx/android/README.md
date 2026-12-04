@@ -185,3 +185,6 @@ Standalone report 47349602955 verified client raw 213/strict 75, server raw 163/
 
 
 6c3a352 all five workflows green; GUID 16,000 concurrent ID test and DMX/Tier1 compilation passed. Replace Android-only UtlSortVector global comparator context with bounded context-local heapsort via temporary byte-preserving header overlay; host differential tests across four threads. Admit pinned DMX archive to client grouped strict game link audit, no gate changes; server admission follows particle needs. Engine allocation/filesystem ownership and actual parsing remain unverified. CI pending.
+
+
+3dbdda9 four workflows green, full coverage failed after game compilation; 2048 context-local sort differential cases passed, DMX compiled. Report now accepts failed coverage and exposes exact regression reasons and partial-link diagnostics. Strict gate unchanged; underlying linker failure pending exact evidence.
