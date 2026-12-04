@@ -140,3 +140,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 51c7005 VProf real definitions verified, all 22 SDK compile lanes green. Add Android-only legacy hardware counter capability guard, CL2Cache lifecycle provider (direct unsupported sampling aborts), donor-compatible false-returning vtune; software profiling stays enabled. VProf-only exception-free compile and combined relocatable import audit pending. Still excluded from game link pending C++ runtime and lifecycle review.
+
+
+50f40a6 failed all ARM64 lanes before compilation due to malformed VProf audit shell regex (duplicated script suffix); desktop and wrapper baseline passed. Exact repair and SDK preflight gate added for shell syntax, embedded Python parsing and VProf overlay anchor regression. No link gate changes or runnable payload; CI pending.

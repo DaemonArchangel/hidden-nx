@@ -14,7 +14,18 @@ on:
 permissions:
   contents: read
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compile driver and embedded Python
+        shell: bash
+        run: |
+          bash -n tools/nx/android/compile-game-probe.sh
+          python3 tools/nx/android/support/check-compile-driver.py
   compile:
+    needs: preflight
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

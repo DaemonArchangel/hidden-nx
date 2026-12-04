@@ -377,11 +377,7 @@ if [[ "$coverage" == support && "$failed" == 0 ]]; then
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/vprof-combined.o" "$out/objects/"*.o
     "$bin/llvm-nm" --undefined-only --demangle "$up/vprof-combined.o" > "$out/vprof-combined-references.txt"
-    if grep -E 'CL2Cache::|[[:space:]]vtune
-  fi
-fi
-exit "$failed"
- "$out/vprof-combined-references.txt"; then
+    if grep -E 'CL2Cache::|[[:space:]]vtune$' "$out/vprof-combined-references.txt"; then
       echo "VProf platform provider resolution failed" >&2
       exit 1
     fi
