@@ -16,6 +16,26 @@
 #endif
 #include "tier1/uniqueid.h"
 #include "tier1/utlbuffer.h"
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include "uniqueid_core_nx.h"
+#include <time.h>
+
+namespace
+{
+// The pinned NX wrapper does not expose getrandom/getentropy. Derive a
+// best-effort module/process namespace without perturbing gameplay RNG.
+uint64_t ObjectNamespace()
+{
+    timespec wall = {}, monotonic = {};
+    if (clock_gettime(CLOCK_REALTIME, &wall) || clock_gettime(CLOCK_MONOTONIC, &monotonic))
+        abort();
+    using hidden_nx_id::Mix;
+    return Mix(uint64_t(wall.tv_sec)) ^ Mix(uint64_t(wall.tv_nsec)) ^
+           Mix(uint64_t(monotonic.tv_sec) * UINT64_C(1000000000) + uint64_t(monotonic.tv_nsec)) ^
+           Mix(reinterpret_cast<uintptr_t>(&ObjectNamespace));
+}
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Creates a new unique id
@@ -25,6 +45,9 @@ void CreateUniqueId( UniqueId_t *pDest )
 #ifdef IS_WINDOWS_PC
 	Assert( sizeof( UUID ) == sizeof( *pDest ) );
 	UuidCreate( (UUID *)pDest );
+#elif defined(__ANDROID__) && defined(__aarch64__)
+    static hidden_nx_id::Generator ids(ObjectNamespace());
+    ids.Next(pDest ? pDest->m_Value : nullptr);
 #else
 	// X360/linux TBD: Need a real UUID Implementation
 	Q_memset( pDest, 0, sizeof( UniqueId_t ) );
@@ -37,6 +60,17 @@ void CreateUniqueId( UniqueId_t *pDest )
 //-----------------------------------------------------------------------------
 bool UniqueIdFromString( UniqueId_t *pDest, const char *pBuf, int nMaxLen )
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    if (!pDest)
+        return false;
+    if (!pBuf || nMaxLen < 0)
+    {
+        InvalidateUniqueId(pDest);
+        return false;
+    }
+    return hidden_nx_id::Parse(pDest->m_Value, pBuf,
+        nMaxLen ? static_cast<size_t>(nMaxLen) : strlen(pBuf));
+#else
 	if ( nMaxLen == 0 )
 	{
 		nMaxLen = Q_strlen( pBuf );
@@ -79,6 +113,7 @@ bool UniqueIdFromString( UniqueId_t *pDest, const char *pBuf, int nMaxLen )
 #endif
 
 	return true;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -104,6 +139,10 @@ bool IsUniqueIdEqual( const UniqueId_t &id1, const UniqueId_t &id2 )
 
 void UniqueIdToString( const UniqueId_t &id, char *pBuf, int nMaxLen )
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    if (nMaxLen > 0)
+        hidden_nx_id::Format(id.m_Value, pBuf, static_cast<size_t>(nMaxLen));
+#else
 	pBuf[ 0 ] = 0;
 
 // X360TBD: Need a real UUID Implementation
@@ -119,6 +158,7 @@ void UniqueIdToString( const UniqueId_t &id, char *pBuf, int nMaxLen )
 		RpcStringFree( &outstring );
 	}
 #endif
+#endif
 }
 
 void CopyUniqueId( const UniqueId_t &src, UniqueId_t *pDest )
@@ -128,6 +168,18 @@ void CopyUniqueId( const UniqueId_t &src, UniqueId_t *pDest )
 
 bool Serialize( CUtlBuffer &buf, const UniqueId_t &src )
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    if (buf.IsText())
+    {
+        char text[37];
+        if (!hidden_nx_id::Format(src.m_Value, text, sizeof(text)))
+            return false;
+        buf.PutString(text);
+    }
+    else
+        buf.Put(&src, sizeof(src));
+    return buf.IsValid();
+#else
 // X360TBD: Need a real UUID Implementation
 #ifdef IS_WINDOWS_PC
 	if ( buf.IsText() )
@@ -155,10 +207,39 @@ bool Serialize( CUtlBuffer &buf, const UniqueId_t &src )
 #else
 	return false;
 #endif
+#endif
 }
 
 bool Unserialize( CUtlBuffer &buf, UniqueId_t &dest )
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+    UniqueId_t value = {};
+    if (buf.IsText())
+    {
+        // Reject malformed or overlong tokens before any truncated parse.
+        if (buf.PeekStringLength() != 37)
+        {
+            InvalidateUniqueId(&dest);
+            return false;
+        }
+        char text[37];
+        buf.GetStringManualCharCount(text, sizeof(text));
+        if (!buf.IsValid() || !UniqueIdFromString(&value, text, sizeof(text)))
+        {
+            InvalidateUniqueId(&dest);
+            return false;
+        }
+    }
+    else
+        buf.Get(&value, sizeof(value));
+    if (!buf.IsValid())
+    {
+        InvalidateUniqueId(&dest);
+        return false;
+    }
+    CopyUniqueId(value, &dest);
+    return true;
+#else
 	if ( buf.IsText() )
 	{
 		int nTextLen = buf.PeekStringLength();
@@ -171,6 +252,7 @@ bool Unserialize( CUtlBuffer &buf, UniqueId_t &dest )
 		buf.Get( &dest, sizeof(UniqueId_t) );
 	}
 	return buf.IsValid();
+#endif
 }
 
 

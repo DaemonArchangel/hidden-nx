@@ -6,6 +6,9 @@
 #include "../../../../src/tier0/spewgroups_core_nx.h"
 #include "../../../../src/tier0/spewcallback_core_nx.h"
 #include "../../../../src/public/tier1/memstack_bounds_nx.h"
+#include "../../../../src/tier1/uniqueid_core_nx.h"
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <cassert>
 #include <cstdio>
@@ -362,5 +365,45 @@ int main()
             assert(!AllocationSize(bytes, alignment, rounded - 1, rounded));
         }
     std::puts("memory stack allocation overflow, alignment and mark bounds PASS");
+    const char guid[] = "00112233-4455-6677-8899-aabbccddeeff";
+    const unsigned char guidBytes[16] = {
+        0x33,0x22,0x11,0x00,0x55,0x44,0x77,0x66,
+        0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
+    };
+    unsigned char id[16];
+    char idText[38];
+    assert(hidden_nx_id::Parse(id, guid, sizeof(guid)));
+    assert(memcmp(id, guidBytes, 16) == 0);
+    assert(hidden_nx_id::Format(id, idText, 37));
+    assert(strcmp(idText, guid) == 0);
+    assert(hidden_nx_id::Parse(id, "  00112233-4455-6677-8899-AABBCCDDEEFF\r\n", 40));
+    assert(memcmp(id, guidBytes, 16) == 0);
+    assert(!hidden_nx_id::Parse(id, guid, 35));
+    const unsigned char zeroId[16] = {};
+    assert(memcmp(id, zeroId, 16) == 0);
+    assert(!hidden_nx_id::Parse(id, "00112233-4455-6677-8899-aabbccddeefg", 36));
+    assert(!hidden_nx_id::Parse(id, "00112233_4455-6677-8899-aabbccddeeff", 36));
+    assert(!hidden_nx_id::Parse(id, nullptr, 36));
+    assert(!hidden_nx_id::Format(guidBytes, idText, 36) && !idText[0]);
+    hidden_nx_id::Generator generator(UINT64_C(0x123456789abcdef));
+    std::vector<std::array<unsigned char,16>> generated(16000);
+    std::vector<std::thread> idThreads;
+    for (unsigned t = 0; t < 4; ++t)
+        idThreads.emplace_back([&,t] {
+            for (unsigned i = 0; i < 4000; ++i)
+                generator.Next(generated[t * 4000 + i].data());
+        });
+    for (auto &thread : idThreads)
+        thread.join();
+    std::sort(generated.begin(), generated.end());
+    assert(std::adjacent_find(generated.begin(), generated.end()) == generated.end());
+    for (const auto &value : generated)
+    {
+        assert((value[7] >> 4) == 8 && (value[8] & 0xc0) == 0x80);
+        assert(hidden_nx_id::Format(value.data(), idText, 37));
+        assert(hidden_nx_id::Parse(id, idText, 37));
+        assert(memcmp(id, value.data(), 16) == 0);
+    }
+    std::puts("DMX GUID byte order, strict text roundtrip and 16000 concurrent IDs PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

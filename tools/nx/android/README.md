@@ -179,3 +179,6 @@ Standalone report 47349602955 verified client raw 213/strict 75, server raw 163/
 
 
 6421206 DMX all five units and combined candidate audit passed. Existing Tier1 contains required serialization/unique-ID/memory-stack sources; UUID implementation is incomplete on non-Windows. Harden ARM64 CMemoryStack checked allocation rounding, initialization, rewind and termination; preserve engine allocator ownership and full-commit fallback. Host bounds regression added. No DMX archive admission or linker gate changes yet. CI pending.
+
+
+116fed4 all five workflows green; memory-stack host bounds and Tier1/DMX ARM64 checks passed. Implement Android ARM64 complete GUID parse/format and CUtlBuffer binary/text serialization with Windows GUID memory order, custom UUIDv8-style best-effort clock/address namespace and atomic sequence (non-cryptographic, only guaranteed unique per generator). Host tests 16,000 generated IDs and known binary/text roundtrip. No new import expected, no DMX admission or gate changes yet. CI pending.
