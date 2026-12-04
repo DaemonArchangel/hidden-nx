@@ -1,4 +1,5 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
+#include "../../../../src/tier0/meminfo_core_nx.h"
 #include "../../../../src/public/vtf/vtf_bounds_nx.h"
 #include "../../../../src/public/bitmap/resample_bounds_nx.h"
 #include "../../../../src/public/bitmap/tga_decode_nx.h"
@@ -73,6 +74,24 @@ int main()
     assert(trace("Name: none\n") == TraceStatus::Unknown);
     assert(hidden_nx_process::ParseTraceStatus(nullptr, 0) == TraceStatus::Unknown);
     std::puts("guest process trace status bounded parser PASS");
+    {
+        hidden_nx_meminfo::Memory memory{};
+        auto parse=[&](const char *s){return hidden_nx_meminfo::Parse(s,strlen(s),memory);};
+        assert(parse("MemTotal:        3276800 kB\nMemFree: 2097152 kB\nMemAvailable: 2621440 kB\nSwapTotal: 0 kB\n"));
+        assert(memory.totalMb==3200&&memory.availableMb==2560);
+        assert(parse("MemFree: 2048 kB\nMemTotal: 4096 kB\n"));
+        assert(memory.totalMb==4&&memory.availableMb==2);
+        assert(parse("MemTotal: 4096 kB\nMemAvailable: 0 kB\n"));
+        assert(memory.availableMb==0);
+        assert(!parse("MemTotal: 4096 kB\nMemAvailable: 8192 kB\n"));
+        assert(!parse("MemTotal: 4096 kB\nMemTotal: 4096 kB\nMemFree: 0 kB\n"));
+        assert(!parse("MemTotal: 18446744073709551616 kB\nMemFree: 0 kB\n"));
+        assert(!parse("MemTotal: 4096 MB\nMemFree: 0 kB\n"));
+        assert(!parse("MemTotal: 4096 kB\nMemFree: 0 kB"));
+        assert(!parse("MemTotal: 4096 kB\n"));
+        assert(memory.totalMb==4&&memory.availableMb==0);
+    }
+    std::puts("guest meminfo budget parsing, validation and failure preservation PASS");
     using namespace hidden_nx_fasttimer;
     constexpr uint64_t day = 86400ULL * 1000000000ULL;
     static_assert(Microseconds(day) == 86400000000ULL, "one day");

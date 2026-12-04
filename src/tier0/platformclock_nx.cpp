@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include "processstatus_core_nx.h"
+#include "meminfo_core_nx.h"
 
 static_assert(sizeof(ThreadId_t) == sizeof(pthread_t), "wrapper thread handle ABI");
 
@@ -127,4 +128,37 @@ void Plat_ExitProcess(int code)
     // Source's POSIX contract terminates the process with the supplied status.
     // The pinned Horizon wrapper maps _exit to newlib exit (cleanup may run).
     _exit(code);
+}
+
+// The wrapper publishes a synthetic Linux memory budget. Report that guest
+// contract, not measured physical memory or the process's native heap usage.
+// There is no virtual-address-space budget in /proc/meminfo; zero denotes
+// unavailable, rather than mislabeling SwapTotal as virtual memory.
+bool GetMemoryInformation(MemoryInformation *out)
+{
+    if (!out||out->m_nStructVersion!=MEMORY_INFORMATION_VERSION)
+        return false;
+    char data[8192];
+    const int fd=open("/proc/meminfo",O_RDONLY);
+    if (fd<0) return false;
+    size_t used=0;
+    bool complete=false;
+    while (used<sizeof(data)) {
+        const ssize_t count=read(fd,data+used,sizeof(data)-used);
+        if (count<0) {
+            if (errno==EINTR) continue;
+            break;
+        }
+        if (!count) { complete=true; break; }
+        used+=static_cast<size_t>(count);
+    }
+    close(fd);
+    hidden_nx_meminfo::Memory info{};
+    if (!complete||!hidden_nx_meminfo::Parse(data,used,info))
+        return false;
+    MemoryInformation result;
+    result.m_nPhysicalRamMbTotal=info.totalMb;
+    result.m_nPhysicalRamMbAvailable=info.availableMb;
+    *out=result;
+    return true;
 }
