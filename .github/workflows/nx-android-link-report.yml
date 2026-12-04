@@ -1,0 +1,115 @@
+name: Hidden-NX Android link blocker report
+on:
+  workflow_run:
+    workflows: ["Hidden-NX Android ARM64 full game object coverage"]
+    types: [completed]
+    branches: [nx-android-compat]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Successful full game object coverage run ID"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  report:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+    steps:
+      - name: Verify coverage run provenance
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/coverage-run.json"
+          python3 - "$RUNNER_TEMP/coverage-run.json" <<'PY'
+          import json, os, re, sys
+          data = json.load(open(sys.argv[1]))
+          if not (
+              data["name"] == "Hidden-NX Android ARM64 full game object coverage"
+              and data["head_branch"] == "nx-android-compat"
+              and data["head_repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
+              and data["event"] == "push"
+              and data["status"] == "completed"
+              and data["conclusion"] == "success"
+              and re.fullmatch(r"[0-9a-f]{40}", data["head_sha"])
+          ):
+              raise SystemExit("not a successful same-repository coverage push")
+          print("Coverage commit:", data["head_sha"])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("sha=" + data["head_sha"], file=output)
+          PY
+      - name: Download same-run linker diagnostics
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RUN_ID }}
+          pattern: hidden-link-*-diagnostics
+          path: ${{ runner.temp }}/link-report
+          merge-multiple: false
+      - name: Print exact client and server blocker inventories
+        env:
+          COVERAGE_SHA: ${{ steps.source.outputs.sha }}
+          REPORT_ROOT: ${{ runner.temp }}/link-report
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, re
+          root = pathlib.Path(os.environ["REPORT_ROOT"])
+          summary = [
+              "# ARM64 link status",
+              "",
+              f"Coverage run: {os.environ['RUN_ID']}",
+              f"Commit: {os.environ['COVERAGE_SHA']}",
+              "",
+              "| Side | Raw unresolved | Strict undefined | Shared link |",
+              "|---|---:|---:|---|",
+          ]
+          def read(directory, name):
+              p = directory / name
+              if p.is_symlink() or not p.is_file() or p.stat().st_size > 8 * 1024 * 1024:
+                  raise SystemExit(f"missing or invalid audit file: {p}")
+              return p.read_text(encoding="utf-8")
+          def clean(line):
+              return "".join(c if c.isprintable() else repr(c)[1:-1] for c in line)
+          for side in ("client", "server"):
+              directory = root / f"hidden-link-{side}-diagnostics"
+              raw = sorted(set(read(directory, "remaining-after-support.txt").splitlines()) - {""})
+              state = read(directory, "link-summary.txt")
+              strict = []
+              if "shared-link PASS (ABI/runtime unverified)" in state:
+                  status = "PASS (runtime unverified)"
+              elif "shared-link FAIL" in state:
+                  errors = read(directory, "strict-link-errors.txt")
+                  strict = sorted(set(re.findall(r"^ld\.lld: error: undefined symbol: (.+)$", errors, re.M)))
+                  result = read(directory, "dependency-regression.txt").splitlines()[0]
+                  match = re.fullmatch(r"BLOCKED: known unresolved dependencies; NOT a linked or runnable build; strict undefined diagnostics=(\d+); raw unresolved=(\d+)", result)
+                  if not match or (int(match[1]), int(match[2])) != (len(strict), len(raw)):
+                      raise SystemExit(f"{side}: inconsistent regression inventory")
+                  status = "BLOCKED"
+              else:
+                  raise SystemExit(f"{side}: no recognized shared link result")
+              print(f"{side}: raw={len(raw)} strict={len(strict)} shared={status}")
+              print(f"{side}: BEGIN strict symbols")
+              for symbol in strict:
+                  print("  symbol: " + clean(symbol))
+              print(f"{side}: END strict symbols")
+              print(f"{side}: BEGIN raw imports")
+              for symbol in raw:
+                  print("  import: " + clean(symbol))
+              print(f"{side}: END raw imports")
+              summary.append(f"| {side} | {len(raw)} | {len(strict)} | {status} |")
+          summary.extend(["", "A green coverage regression does not imply a runnable library."])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
+              print("\n".join(summary), file=output)
+          PY

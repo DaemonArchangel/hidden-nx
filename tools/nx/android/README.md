@@ -170,3 +170,6 @@ efe21e1 all five workflows green; assertion host and ARM64 compile tests passed.
 
 
 b811458 five workflows green; diagnostic groups host and ARM64 checks passed. Add module-local Spew callbacks, metadata access, default dispositions, dynamic/color functions and assertion dispatch. Keep wrapper trace, suppress recursive callbacks, preserve fatal assertion path. Callback metadata TLS regression added; engine registration and device delivery remain unverified. No linker gate changes. CI pending.
+
+
+2ef0b5d four Android workflows green; Spew callback recursion/isolation/restoration host tests and ARM64 compilation passed. Add separate read-only link blocker report triggered on successful full coverage or manual successful coverage run ID. It verifies provenance, reads same-run text diagnostics and reports exact strict/raw inventories; does not weaken or replace strict link or produce a runnable library. CI pending.
