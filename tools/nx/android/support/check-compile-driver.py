@@ -308,3 +308,32 @@ with tempfile.TemporaryDirectory() as directory:
         assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
     assert subprocess.run(command, input=client_callbacks[0], text=True, capture_output=True).returncode != 0
 print("Offline client avatar fallback, launch rejection and source backup PASS")
+
+# Verify the real text filtering source keeps all filter calls and fallbacks
+# while resolving through the already-owned client context.
+text_filters = [code for cmd, code in blocks if "unexpected offline text filtering scope" in code]
+if len(text_filters) != 1:
+    raise SystemExit("offline text filtering overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    rel = "game/shared/util_shared.cpp"
+    target = sdk / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    original = (root / "src" / rel).read_bytes()
+    target.write_bytes(original)
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=text_filters[0], text=True, check=True)
+    source = target.read_bytes().replace(b"\r\n", b"\n")
+    before = original.replace(b"\r\n", b"\n")
+    assert source.count(b"ISteamUtils *pTextFilter = GetTextFilterSteamUtils();") == 3
+    assert source.count(b"pTextFilter->FilterText(") == 3
+    assert source.count(b"k_ETextFilteringContextName") == before.count(b"k_ETextFilteringContextName")
+    assert source.count(b"k_ETextFilteringContextChat") == before.count(b"k_ETextFilteringContextChat")
+    assert b"return steamapicontext ? steamapicontext->SteamUtils() : NULL;" in source
+    assert b"g_pVGuiLocalize->ConvertANSIToUnicode( pszName, pwszName, MAX_PLAYER_NAME_LENGTH * sizeof( wchar_t ) );" in source
+    assert b"return pszText;" in source
+    assert (backup / rel).read_bytes() == original
+    assert subprocess.run(command, input=text_filters[0], text=True, capture_output=True).returncode != 0
+    assert (backup / rel).read_bytes() == original
+print("Client context text filtering, Unicode fallback and source backup PASS")

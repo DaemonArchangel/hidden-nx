@@ -284,3 +284,6 @@ ce093c4 coverage green, server strict 4 (no Steam), client 12. Offline Android A
 
 
 d0ef1c0 browser preflight and object import audit PASS; latest coverage/report initially pending. Offline target excludes Steam invite delivery (fail closed, original local parser retained) and Steam avatar callbacks/queries (default image path retained). Exact real-source tests and symbol audit. Expected client strict 6/server 4 after both changes, CI pending.
+
+
+c355290 all five workflows green, client strict 6/server 4; HTML previous client strict 8 verified. Final two Steam imports originate in util_shared.cpp. Route the three client text filter operations through existing context for offline target, preserve original filtering if available and text/Unicode fallback when absent. Real-source preflight and object import audit. Expected strict 4/4, pending CI. Shared service ABI and actual runtime still unresolved.

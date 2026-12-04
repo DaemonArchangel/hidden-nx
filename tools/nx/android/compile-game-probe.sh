@@ -467,6 +467,42 @@ for rel, edits in (
     print(f"Applied offline client callback isolation: {rel}")
 PY
 fi
+# Text filters must consult the existing client context, not initialize a
+# second Steam SDK interface. Keep filtering if available and the original
+# null-interface fallback (including Unicode conversion).
+if [[ "$side" == client ]]; then
+  python3 - "$src" "$up/original" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+rel = "game/shared/util_shared.cpp"
+path = root / rel
+data = path.read_bytes()
+nl = b"\r\n" if b"\r\n" in data else b"\n"
+def lines(value):
+    return value.encode("ascii").replace(b"\n", nl)
+start = lines("#ifdef CLIENT_DLL\nchar *UTIL_GetFilteredPlayerName( int iPlayerIndex, char *pszName )")
+end = lines("#endif // CLIENT_DLL\n\nchar* ReadAndAllocStringValue")
+if data.count(start) != 1 or data.count(end) != 1 or b"GetTextFilterSteamUtils" in data:
+    raise SystemExit("unexpected offline text filtering scope")
+i = data.index(start)
+j = data.index(end, i)
+body = data[i:j]
+old_if = b"\tif ( SteamUtils() )"
+old_call = b"SteamUtils()->FilterText("
+if body.count(old_if) != 3 or body.count(old_call) != 3:
+    raise SystemExit("unexpected offline text filtering call sites")
+body = body.replace(start, lines("#ifdef CLIENT_DLL\n// Use the existing game context, rather than an independent Steam SDK lookup.\n// On the offline target this may be null; the existing fallback stays intact.\nstatic ISteamUtils *GetTextFilterSteamUtils()\n{\n#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)\n\treturn steamapicontext ? steamapicontext->SteamUtils() : NULL;\n#else\n\treturn SteamUtils();\n#endif\n}\n\nchar *UTIL_GetFilteredPlayerName( int iPlayerIndex, char *pszName )"), 1)
+body = body.replace(old_if, lines("\tISteamUtils *pTextFilter = GetTextFilterSteamUtils();\n\tif ( pTextFilter )"))
+body = body.replace(old_call, b"pTextFilter->FilterText(")
+changed = data[:i] + body + data[j:]
+saved = backup / rel
+if not saved.exists():
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, saved)
+path.write_bytes(changed)
+print("Applied client context text filtering compatibility")
+PY
+fi
 # The offline Hidden client must not initialize or register logon callbacks
 # against the desktop Steam SDK. Scope to CClientSteamContext, not NO_STEAM
 # globally: other game/engine Steam consumers remain subject to ABI review.
@@ -813,6 +849,14 @@ for unit in $units; do
           fi
           ;;
       esac
+    fi
+    if [[ "$side" == client && "$unit" == game/shared/util_shared.cpp ]]; then
+      if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
+        echo "Unexpected independent Steam text filter import" >&2
+        failed=1
+      else
+        echo "Client context text filter import audit PASS"
+      fi
     fi
     if [[ "$side" == client && "$unit" == game/client/clientsteamcontext.cpp ]]; then
       if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
