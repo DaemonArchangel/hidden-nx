@@ -212,3 +212,6 @@ d332524 four workflows green; all eight particle units and six registration defi
 
 
 3d1e31e client raw 165/strict 27 verified (47 old symbols resolved, new ThreadSleep only regression). Implement real zero-yield and EINTR-resuming millisecond sleep using existing reviewed imports. Add independent SWDS particle compile-only candidate using same pinned sources/adaptations for server; do not link it yet. No gate changes. CI pending.
+
+
+e3af918 all applicable workflows green, verified client raw 164/strict 26, server raw 163/strict 27. SWDS candidate compiled all ten units. Guard server particle initialization from renderer/shadow-material dependencies, force sheets disabled, use real filesystem and optional hardware-config fallback. Admit SWDS particle and DMX archives together to server link audit; keep exact regression gates unchanged. Runtime behavior unverified. CI pending.

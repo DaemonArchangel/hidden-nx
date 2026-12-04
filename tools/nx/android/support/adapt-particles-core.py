@@ -62,4 +62,38 @@ replace(
 void CParticleSystemMgr::UncacheAllParticleSystems()
 {'''
 )
+# SWDS still parses particle definitions, but must not assume a renderer or
+# a hardware configuration service exists in the server's factory list.
+replace(
+    b'\tm_bShouldLoadSheets = true;',
+    b'#ifdef SWDS\n\tm_bShouldLoadSheets = false;\n#else\n\tm_bShouldLoadSheets = true;\n#endif'
+)
+replace(
+    b'\tif ( !g_pMaterialSystem->QueryInterface( MATERIAL_SYSTEM_INTERFACE_VERSION ) )',
+    b'#ifndef SWDS\n\tif ( !g_pMaterialSystem || !g_pMaterialSystemHardwareConfig || !g_pMaterialSystem->QueryInterface( MATERIAL_SYSTEM_INTERFACE_VERSION ) )'
+)
+replace(
+    b'\tif ( m_bUsingDefaultQuery && pQuery )',
+    b'#endif\n\tif ( !g_pFullFileSystem )\n\t{\n\t\tWarning("Particle initialization requires the filesystem interface\\n");\n\t\treturn false;\n\t}\n\tif ( m_bUsingDefaultQuery && pQuery )'
+)
+replace(
+    b'\t\tif( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 90 )',
+    b'#ifndef SWDS\n\t\tif( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 90 )'
+)
+replace(
+    b'\t\tSeedRandSIMD( 12345678 );',
+    b'#endif\n\t\tSeedRandSIMD( 12345678 );'
+)
+replace(
+    b'\t// Names starting with a \'!\' are always precached.',
+    b'\tif (!pFileName || !*pFileName || !g_pFullFileSystem)\n\t\treturn false;\n\t// Names starting with a \'!\' are always precached.'
+)
+replace(
+    b'\tif ( IsPC() )\n\t{\n\t\t// Look for fallback particle systems',
+    b'\tif ( IsPC() && g_pMaterialSystemHardwareConfig )\n\t{\n\t\t// Look for fallback particle systems'
+)
+replace(
+    b'\tm_bShouldLoadSheets = bLoadSheets;',
+    b'#ifdef SWDS\n\t(void)bLoadSheets;\n\tm_bShouldLoadSheets = false;\n#else\n\tm_bShouldLoadSheets = bLoadSheets;\n#endif'
+)
 path.write_bytes(data)

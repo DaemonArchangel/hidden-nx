@@ -491,7 +491,7 @@ PY
       exit 1
     fi
     if [[ "$side" == donor_particles_server ]]; then
-      echo "Dedicated-server particle candidate with SWDS; compile/import audit only"
+      echo "Dedicated-server particle and DMX providers admitted to server game link audit"
     else
       echo "Particle core, six builtin families, sheet, render list and dictionary providers present; admitted to client game link audit"
     fi
