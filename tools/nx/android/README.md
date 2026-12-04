@@ -113,3 +113,6 @@ Spin RW lock e8bde9f verified all workflows green; raw 260/217 and strict undefi
 
 
 63b99f2 all compilation and desktop build passed; strict regression identified new CThreadEvent Reset/Wait dependencies on both sides. Add local Android synchronization/event implementation with pthread-backed predicates, reset behavior, timed waits, exact storage/timeout assertions; reviewed six condition-variable host names against pinned wrapper, raw count ceilings and strict linker error allowlist unchanged. New threadevent_nx archive pending CI. Runtime event semantics and cross-module object ownership remain unverified.
+
+
+ea2f09d event synchronization verified green (27 coverage jobs, strict undefined 128 client/87 server). New Android workerprotocol_nx support lane implements worker-side request observation and reply against Hidden's functor-aware fields and existing manual-reset events. Caller-side Call/WaitForReply, constructor and CThread lifecycle are still outstanding. No strict gate relaxation; pending CI and runtime tests.
