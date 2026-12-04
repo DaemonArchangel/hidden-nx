@@ -143,3 +143,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 50f40a6 failed all ARM64 lanes before compilation due to malformed VProf audit shell regex (duplicated script suffix); desktop and wrapper baseline passed. Exact repair and SDK preflight gate added for shell syntax, embedded Python parsing and VProf overlay anchor regression. No link gate changes or runnable payload; CI pending.
+
+
+777b176 four workflows green; preflight and VProf combined relocatable audit passed. Resolve exact NDK libc++ verbose abort locally (bounded diagnostic, abort), gate combined raw imports, admit VProf to both game link audits and bind target thread at Init/DLLInit. No global allowlist change. Engine-wide profiler sharing and runtime allocation/constructor behavior unverified; CI pending.

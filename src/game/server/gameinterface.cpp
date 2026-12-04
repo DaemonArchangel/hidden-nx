@@ -576,6 +576,7 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 #if defined(__ANDROID__) && defined(__aarch64__)
     // Bind before tier connections and game-system startup.
     DeclareCurrentThreadIsMainThread();
+    g_VProfCurrentProfile.SetTargetThreadId(ThreadGetCurrentId());
 #endif
 	ConnectTier1Libraries( &appSystemFactory, 1 );
 	ConnectTier2Libraries( &appSystemFactory, 1 );

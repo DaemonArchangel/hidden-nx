@@ -368,8 +368,8 @@ if [[ "$coverage" == support && "$failed" == 0 ]]; then
   "$bin/llvm-nm" --undefined-only "$out/lib$side.a" > "$out/archive-references.txt"
   test "$(wc -l < "$out/archive-members.txt")" = "$(wc -l < "$out/support-source-list.txt")"
   if [[ "$side" == donor_vprof ]]; then
-    # Fail if profiling was inadvertently compiled out. This is a compile
-    # candidate only until all provider and runtime contracts are reviewed.
+    # Fail if profiling was inadvertently compiled out. Audit exact imports
+    # before the game link; do not rely on Android's shared libc++ for this path.
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vprof-definitions-demangled.txt"
     "$bin/llvm-nm" --undefined-only --demangle "$out/lib$side.a" > "$out/vprof-references-demangled.txt"
     for name in 'g_VProfCurrentProfile' 'CVProfNode::EnterScope()' 'CVProfNode::ExitScope()' 'CVProfNode::GetSubNode(char const*, int, char const*, int)' 'CVProfile::OutputReport(int, char const*, int)' 'CVProfile::FindOrCreateCounter(char const*, CounterGroup_t)'; do
@@ -377,11 +377,23 @@ if [[ "$coverage" == support && "$failed" == 0 ]]; then
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/vprof-combined.o" "$out/objects/"*.o
     "$bin/llvm-nm" --undefined-only --demangle "$up/vprof-combined.o" > "$out/vprof-combined-references.txt"
-    if grep -E 'CL2Cache::|[[:space:]]vtune$' "$out/vprof-combined-references.txt"; then
+    if grep -E 'CL2Cache::|[[:space:]]vtune$|__libcpp_verbose_abort' "$out/vprof-combined-references.txt"; then
       echo "VProf platform provider resolution failed" >&2
       exit 1
     fi
-    echo "VProf real profiling definitions and platform providers present; compile candidate only"
+    "$bin/llvm-nm" --undefined-only "$up/vprof-combined.o" > "$out/vprof-combined-raw.txt"
+    python3 - "$out/vprof-combined-raw.txt" <<'PY'
+import pathlib, sys
+# Exact references observed in 144988265146, minus the locally resolved
+# fatal handler and plus the already reviewed vsnprintf used to log it.
+expected = set("Msg ThreadGetCurrentId _ZdaPv _ZdlPv _Znam _Znwm __cxa_atexit __dso_handle abort clock_gettime g_ClockSpeedMillisecondsMultiplier memcpy memmove strcasecmp strcmp strcpy strlen vsnprintf".split())
+actual = {line.split()[-1] for line in pathlib.Path(sys.argv[1]).read_text().splitlines() if line.strip()}
+unexpected = actual - expected
+if unexpected:
+    raise SystemExit(f"Unexpected VProf imports: {sorted(unexpected)}")
+print("VProf exact combined import audit PASS")
+PY
+    echo "VProf real profiling definitions and platform providers present; admitted to game link audit"
     cat "$out/vprof-combined-references.txt"
   fi
 fi

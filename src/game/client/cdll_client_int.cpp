@@ -878,6 +878,7 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 #if defined(__ANDROID__) && defined(__aarch64__)
     // Bind the engine's game initialization thread, not the module loader.
     DeclareCurrentThreadIsMainThread();
+    g_VProfCurrentProfile.SetTargetThreadId(ThreadGetCurrentId());
 #endif
 	InitCRTMemDebug();
 	MathLib_Init( 2.2f, 2.2f, 0.0f, 2.0f );
