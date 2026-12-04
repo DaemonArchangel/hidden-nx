@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "wrapper_revision": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
+  "engine": {
+    "name": "source-engine-v1.17.0025.apk",
+    "sha256": "6b82a5c93753650dd2f22065a4040c722256bf9570f6f64c6dca3841db2899bb",
+    "arm64_modules": 27
+  },
+  "game": {
+    "name": "cstrike-1.09_96.apk",
+    "sha256": "35dfc6729a5abb1167006271f565a0cdf1c5784659e5ca0de3167fedec2c03f2",
+    "arm64_modules": 2
+  },
+  "replacement_modules": {
+    "libclient.so": {
+      "sha256": "ad9083c743537469e9ba657d9d61791bf4b39ddbffd2e7810f4cb15190d54690",
+      "imports": 201,
+      "exports": 20
+    },
+    "libserver.so": {
+      "sha256": "417049e5c34270f39de3f8d7e92ce6fb49632e6f23896c7d1645251e3377a5f0",
+      "imports": 230,
+      "exports": 69
+    }
+  },
+  "relocation_types": [
+    "R_AARCH64_ABS64",
+    "R_AARCH64_GLOB_DAT",
+    "R_AARCH64_JUMP_SLOT",
+    "R_AARCH64_RELATIVE"
+  ],
+  "expected_loaded_modules": 25,
+  "note": "Fingerprints and observed metadata from user-supplied reference APKs; no binary content. Identifies the tested inputs, not runtime compatibility or authenticity."
+}

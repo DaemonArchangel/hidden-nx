@@ -33,6 +33,21 @@ class TestABI(unittest.TestCase):
         self.assertEqual(reverse["symbols"][1]["candidate_providers"], ["client"])
         result = audit.compare(engine, game, {}, manifest)
         self.assertEqual(result["reverse_import_audit"]["counts"], {"candidate_visibility_unavailable": 2})
+    def test_reference_verification(self):
+        def module(name):
+            return {"name": name, "sha256": name, "exports": ["CreateInterface"], "relocation_types": ["R_AARCH64_RELATIVE"], "dynamic_tags": ["RELA"]}
+        engine = {"sha256": "engine", "libraries": [module("libengine.so")]}
+        game = {"sha256": "game", "libraries": [module("libclient.so"), module("libserver.so")]}
+        manifest = {"revision": "test", "modules": ["libengine.so", "libclient.so", "libserver.so"]}
+        ref = {"wrapper_revision": "test", "engine": {"sha256": "engine", "arm64_modules": 1}, "game": {"sha256": "game", "arm64_modules": 2}, "replacement_modules": {n: {"sha256": n} for n in audit.SIDES.values()}, "expected_loaded_modules": 3, "relocation_types": ["R_AARCH64_RELATIVE"]}
+        self.assertEqual(audit.verify_reference(engine, game, manifest, ref)["loaded_modules"], 3)
+        engine["libraries"][0]["dynamic_tags"].append("ANDROID_RELA")
+        with self.assertRaises(ValueError):
+            audit.verify_reference(engine, game, manifest, ref)
+        engine["libraries"][0]["dynamic_tags"].pop()
+        game["sha256"] = "wrong"
+        with self.assertRaises(ValueError):
+            audit.verify_reference(engine, game, manifest, ref)
     def test_bad_nm(self):
         with self.assertRaises(ValueError):
             audit.nm_names(" T defined\n")

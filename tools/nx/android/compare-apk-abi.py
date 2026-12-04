@@ -36,6 +36,36 @@ def diagnostic(path, filename="support-unresolved.txt", optional=False):
             return nm_names(raw)
         return set(raw.splitlines())
 
+def verify_reference(engine, game, manifest, reference):
+    if manifest["revision"] != reference["wrapper_revision"]:
+        raise ValueError("wrapper revision does not match reference")
+    for role, apk in (("engine", engine), ("game", game)):
+        expected = reference[role]
+        if apk["sha256"] != expected["sha256"]:
+            raise ValueError(f"{role} APK fingerprint mismatch")
+        if len(apk["libraries"]) != expected["arm64_modules"]:
+            raise ValueError(f"{role} ARM64 module count mismatch")
+    base = {m["name"]: m for m in engine["libraries"]}
+    css = {m["name"]: m for m in game["libraries"]}
+    if len(base) != len(engine["libraries"]) or len(css) != len(game["libraries"]):
+        raise ValueError("duplicate reference module")
+    for name, expected in reference["replacement_modules"].items():
+        m = css.get(name)
+        if not m or m["sha256"] != expected["sha256"] or "CreateInterface" not in m["exports"]:
+            raise ValueError(f"reference game module mismatch: {name}")
+    installed = {**base, **{n: css[n] for n in SIDES.values()}}
+    modules = manifest["modules"]
+    if len(set(modules)) != reference["expected_loaded_modules"] or any(n not in installed for n in modules):
+        raise ValueError("missing or changed wrapper module set")
+    allowed = set(reference["relocation_types"])
+    for name in modules:
+        module = installed[name]
+        if set(module["relocation_types"]) - allowed:
+            raise ValueError(f"unexpected relocation type: {name}")
+        if any("ANDROID" in t or "RELR" in t for t in module["dynamic_tags"]):
+            raise ValueError(f"unexpected packed relocations: {name}")
+    return {"status": "reference_fingerprints_and_layout_match", "loaded_modules": len(modules)}
+
 def compare(engine, game, unresolved, manifest, visible=None):
     # Mirror documented APK overlay order; baseline CS:S game modules are
     # deliberately removed from providers since Hidden replaces both of them.
@@ -130,11 +160,15 @@ def main():
     p.add_argument("--client", required=True, type=pathlib.Path, help="client diagnostic ZIP")
     p.add_argument("--server", required=True, type=pathlib.Path, help="server diagnostic ZIP")
     p.add_argument("--output", required=True, type=pathlib.Path)
+    p.add_argument("--require-reference", action="store_true", help="require exact reviewed APK fingerprints and wrapper layout")
     a = p.parse_args()
     engine, game = json.loads(a.inventory.read_text())
     manifest = json.loads(pathlib.Path(__file__).with_name("wrapper-symbol-contract.json").read_text())
     visible = {s: diagnostic(getattr(a, s), "candidate-visible-definitions.txt", optional=True) for s in SIDES}
     result = compare(engine, game, {s: diagnostic(getattr(a, s)) for s in SIDES}, manifest, visible)
+    if a.require_reference:
+        reference = json.loads(pathlib.Path(__file__).with_name("apk-reference-contract.json").read_text())
+        result["reference_verification"] = verify_reference(engine, game, manifest, reference)
     a.output.write_text(json.dumps(result, indent=2) + "\n")
     for side, row in result["candidate_import_audit"].items():
         print(side, json.dumps(row["counts"], sort_keys=True))

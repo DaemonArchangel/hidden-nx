@@ -89,3 +89,6 @@ CI policy after 31e0acd: pushes run the full compile and actual strict-link atte
 
 
 Model utility revision a9769f2 passed all four workflows; exact post-link counts unavailable due to job API timeouts. Add pinned image-format implementation with reviewed header blob checks, ATI metadata table reorder and DXT1 one-bit-alpha size correction. New client support archive pending CI; no final texture pipeline or runtime equivalence claimed. Exact APK metadata still needed.
+
+
+Reference APKs have been supplied and statically inventoried: Source Engine v1.17.0025 (27 ARM64 modules) and CS:S v1.09_96 (2 ARM64 modules). All 25 pinned loader modules present after overlay; no packed relocations observed. The metadata-only `apk-reference-contract.json` records their SHA256 fingerprints and observed layout. After running inventory-apks.py locally, pass `--require-reference` to compare-apk-abi.py with both current diagnostic ZIPs for an exact input/layout check. The binaries remain local. The original CS:S modules declare libstdc++.so; C++ ABI and interface layouts remain unresolved, and matching export names alone is not a boot guarantee.
