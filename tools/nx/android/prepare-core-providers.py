@@ -53,9 +53,13 @@ def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
-def prepare(args):
-    ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
-    manifest = json.loads((ROOT / "wrapper-symbol-contract.json").read_text())
+def prepare(args, ref=None, manifest=None):
+    # Optional contracts are for isolated Python tests only. The CLI always
+    # uses the committed reference fingerprints and pinned wrapper manifest.
+    if ref is None:
+        ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
+    if manifest is None:
+        manifest = json.loads((ROOT / "wrapper-symbol-contract.json").read_text())
     for role in ("engine", "game"):
         if digest(getattr(args, role)) != ref[role]["sha256"]:
             raise ValueError(f"{role}: reference APK fingerprint mismatch")
@@ -85,9 +89,10 @@ def prepare(args):
     for symbol, e in selected.items():
         print(f"Real provider: {symbol} -> {e['module']} ({e['status']})")
 
-def check_candidate(args):
+def check_candidate(args, ref=None):
     report = json.loads(args.report.read_text())
-    ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
+    if ref is None:
+        ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
     def read(*flags):
         return subprocess.check_output([args.readelf, *flags, str(args.candidate)], text=True)
     records = inventory.service_symbols(read("--dyn-syms", "-W"))
