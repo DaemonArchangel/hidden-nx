@@ -231,7 +231,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()

@@ -144,7 +144,10 @@ extern "C" unsigned long __declspec(dllimport) __stdcall GetCurrentThreadId();
 
 inline void ThreadPause()
 {
-#if defined( COMPILER_PS3 )
+#if defined(__ANDROID__) && defined(__aarch64__)
+	// POSIX pause() waits for a signal; this must be a CPU spin hint.
+	__asm__ __volatile__("yield" ::: "memory");
+#elif defined( COMPILER_PS3 )
 	__db16cyc();
 #elif defined( COMPILER_GCC )
 	#if defined( PLATFORM_INTEL )
@@ -223,6 +226,9 @@ inline int ThreadWaitForObject( HANDLE handle, bool bWaitAll = true, unsigned ti
 		#pragma intrinsic(_ReadWriteBarrier)
 	#endif
 	#define ThreadMemoryBarrier() _ReadWriteBarrier()
+#elif defined(__ANDROID__) && defined(__aarch64__)
+	// ARM64 needs a hardware acquire/release fence, unlike x86 TSO.
+	#define ThreadMemoryBarrier() __atomic_thread_fence(__ATOMIC_ACQ_REL)
 #elif defined(GNUC)
 	// Prevent compiler reordering across this barrier. This is
 	// sufficient for most purposes on x86/x64.
@@ -1055,7 +1061,11 @@ public:
 private:
 	FORCEINLINE bool TryLockInline( const ThreadId_t threadId ) volatile
 	{
+		#if defined(__ANDROID__) && defined(__aarch64__)
+		if ( threadId != __atomic_load_n(&m_ownerID, __ATOMIC_RELAXED) && !ThreadInterlockedAssignIf_SizeT( (volatile intp *)&m_ownerID, (ThreadId_t)threadId, 0 ) )
+		#else
 		if ( threadId != m_ownerID && !ThreadInterlockedAssignIf_SizeT( (volatile intp *)&m_ownerID, (ThreadId_t)threadId, 0 ) )
+		#endif
 			return false;
 
 		ThreadMemoryBarrier();

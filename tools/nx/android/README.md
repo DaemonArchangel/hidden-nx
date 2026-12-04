@@ -92,3 +92,6 @@ Model utility revision a9769f2 passed all four workflows; exact post-link counts
 
 
 Reference APKs have been supplied and statically inventoried: Source Engine v1.17.0025 (27 ARM64 modules) and CS:S v1.09_96 (2 ARM64 modules). All 25 pinned loader modules present after overlay; no packed relocations observed. The metadata-only `apk-reference-contract.json` records their SHA256 fingerprints and observed layout. After running inventory-apks.py locally, pass `--require-reference` to compare-apk-abi.py with both current diagnostic ZIPs for an exact input/layout check. The binaries remain local. The original CS:S modules declare libstdc++.so; C++ ABI and interface layouts remain unresolved, and matching export names alone is not a boot guarantee.
+
+
+616cba6 coverage verified green, 263 client and 220 server raw undefined names, strict links still blocked. Actual APK exports a 32-bit fast mutex Lock incompatible with Hidden's 64-bit owner. Local Android-only contention implementation uses Hidden layout and correct ARM64 CPU yield/hardware fences; SDK support lane threadfastmutex_nx added. No desktop behavior changes. CI and runtime contention testing pending; not evidence of cross-module mutex layout compatibility.
