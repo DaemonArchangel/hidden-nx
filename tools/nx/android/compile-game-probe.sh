@@ -32,7 +32,7 @@ git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine
 git -C "$up/engine" sparse-checkout init --no-cone
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
@@ -51,6 +51,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
       printf '/public/vstdlib/random.h\n'
     elif [[ "$side" == donor_vprof ]]; then
       printf '/tier0/pch_tier0.h\n/public/tier0/vprof.h\n'
+    elif [[ "$side" == donor_dmx ]]; then
+      printf '/dmxloader/dmxserializationdictionary.h\n/public/dmxloader/dmxloader.h\n/public/datamodel/idatamodel.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -61,7 +63,7 @@ git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
@@ -118,6 +120,20 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     sha256sum "$up/engine/tier0/pch_tier0.h" > "$out/donor-extra-header-sha256.txt"
     python3 "$root/tools/nx/android/support/adapt-vprof-report.py" "$up/engine/tier0/vprof.cpp"
     sha256sum "$up/engine/tier0/vprof.cpp" > "$out/adapted-vprof-sha256.txt"
+  elif [[ "$side" == donor_dmx ]]; then
+    # The loader header differs only in pragma guards. Hidden's datamodel
+    # deliberately widens handles; compile against its own interface.
+    test "$(git hash-object "$src/public/dmxloader/dmxloader.h")" = 3cebf326503745e19415e86cbfb85a4bf2a9c682
+    test "$(git hash-object "$up/engine/public/dmxloader/dmxloader.h")" = 54815ae50ba690c9d161cdef91a369e3eee9b684
+    test "$(git hash-object "$src/public/datamodel/idatamodel.h")" = 5ff6bf2cf65714f914a4550d3ab66636ec4e6428
+    test "$(git hash-object "$up/engine/public/datamodel/idatamodel.h")" = 16f2c73c32e60b5d18e5c3b17155dbdd490afc66
+    test "$(git hash-object "$up/engine/dmxloader/dmxserializationdictionary.h")" = 547aa10b2eb74a218e57fdaaf6515749553bf3ce
+    test "$(git hash-object "$up/engine/dmxloader/dmxattribute.cpp")" = 293cce8b14c41708efc2cfd18b5ccfc2b1c6af10
+    test "$(git hash-object "$up/engine/dmxloader/dmxelement.cpp")" = 7537590f869fb37a5e37e1a310e8ed4d89bec9d1
+    test "$(git hash-object "$up/engine/dmxloader/dmxloader.cpp")" = 2083f3fecced669cae11659bd46bfb663219172b
+    test "$(git hash-object "$up/engine/dmxloader/dmxloadertext.cpp")" = d933a3be7330d5c8ec2ffdfefea591833f6dd4f9
+    test "$(git hash-object "$up/engine/dmxloader/dmxserializationdictionary.cpp")" = 4e30efaef3aff3b55712728aa8f415fcfdcce50c
+    sha256sum "$up/engine/dmxloader/dmxserializationdictionary.h" > "$out/donor-extra-header-sha256.txt"
   fi
 fi
 python3 - "$header" <<'PY'
@@ -278,7 +294,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof|donor_dmx)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -287,6 +303,7 @@ tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones
   done
   set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$root/tools/nx/android/support" -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
   if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
+  if [[ "$side" == donor_dmx ]]; then set -- "$@" -DDMXLOADER_LIB=1; fi
   # Isolate exception-free profiler candidate; do not change game-wide flags.
   if [[ "$side" == donor_vprof ]]; then set -- "$@" -fno-exceptions; fi
   if [[ "$side" == jigglebones_client ]]; then
@@ -344,7 +361,7 @@ for unit in $units; do
     flags+=(-std=gnu11)
   fi
   source="$src/$unit"
-  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]]; then
       source="$up/engine/$unit"
     fi
@@ -397,6 +414,16 @@ print("VProf exact combined import audit PASS")
 PY
     echo "VProf real profiling definitions and platform providers present; admitted to game link audit"
     cat "$out/vprof-combined-references.txt"
+  elif [[ "$side" == donor_dmx ]]; then
+    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/dmx-definitions-demangled.txt"
+    for name in 'CDmxElement::GetAttribute(char const*) const' 'CDmxElement::HasAttribute(char const*) const'; do
+      grep -Fq "$name" "$out/dmx-definitions-demangled.txt"
+    done
+    "$bin/ld.lld" -r --error-limit=0 -o "$up/dmx-combined.o" "$out/objects/"*.o
+    "$bin/llvm-nm" --undefined-only --demangle "$up/dmx-combined.o" > "$out/dmx-combined-references.txt"
+    "$bin/llvm-nm" --undefined-only "$up/dmx-combined.o" > "$out/dmx-combined-raw.txt"
+    echo "DMX real element lookup definitions present; compile candidate only"
+    cat "$out/dmx-combined-references.txt"
   fi
 fi
 exit "$failed"

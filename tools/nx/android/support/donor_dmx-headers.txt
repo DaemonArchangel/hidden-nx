@@ -1,0 +1,3 @@
+public/dmxloader/dmxattribute.h
+public/dmxloader/dmxelement.h
+public/datamodel/dmattributetypes.h
