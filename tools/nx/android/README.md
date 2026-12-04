@@ -239,3 +239,6 @@ ba891a2 all triggered workflows green, seven VTF/bitmap units verified, no nothr
 
 
 2b919db host TGA fixture tests PASS, VTF lane blocked before compilation by local TGA source being treated as donor. Centralize explicit local source exceptions for sparse checkout/provenance/compile; direct file overloads avoid redundant full-file copies and reject mismatched dimensions before allocating decoded RGBA. Compile-only; gate unchanged, CI pending.
+
+
+d0eda54 all applicable workflows green; all nine VTF/bitmap/TGA units and host decoder fixtures PASS. Retain only pinned FloatBitMap ownership constructors/destructor from float_bm.cpp, exclude unrelated offline file utilities that terminate on input failures, preserve HDR algorithm in float_bm2. Reject exit/_exit imports in combined archive, admit donor_vtf to client link audit with exact reviewed putchar mapping. No strict gate or ceiling changes. Runtime texture validation outstanding; CI pending.

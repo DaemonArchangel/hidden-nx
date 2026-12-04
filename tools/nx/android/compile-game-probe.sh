@@ -152,6 +152,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/bitmap/ImageByteSwap.cpp")" = 44fc5fa662727289b3f45ad5a39fd0e0e6e67e05
     test "$(git hash-object "$up/engine/bitmap/colorconversion.cpp")" = 72325520d6fdb9369a3cfeef9650db1d83173383
     test "$(git hash-object "$up/engine/bitmap/float_bm.cpp")" = f10264ec39c94dbcabfc2e3778257497d6d274e8
+    python3 "$root/tools/nx/android/support/adapt-float-bm-runtime.py" "$up/engine/bitmap/float_bm.cpp"
+    sha256sum "$up/engine/bitmap/float_bm.cpp" > "$out/adapted-float-bm-sha256.txt"
     test "$(git hash-object "$up/engine/bitmap/float_bm2.cpp")" = 2e113c71733766575623aa190a2e984f23fab927
     test "$(git hash-object "$up/engine/bitmap/tgawriter.cpp")" = d1324fbca0762134f098b69034e036c3b2098041
     python3 "$root/tools/nx/android/support/adapt-tgawriter.py" "$up/engine/bitmap/tgawriter.cpp"
@@ -509,7 +511,7 @@ PY
     cat "$out/vprof-combined-references.txt"
   elif [[ "$side" == donor_vtf ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vtf-definitions-demangled.txt"
-    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)' 'ImageLoader::ConvertImageFormat(' 'ImageLoader::RotateImage180(' 'ImageLoader::RotateImageLeft(' 'ImageLoader::FlipImageVertically(' 'ImageLoader::FlipImageHorizontally(' 'ImageLoader::NormalizeNormalMapRGBA8888(' 'FloatBitMap_t::CompressTo8Bits(float)' 'TGALoader::GetInfo(char const*' 'TGALoader::Load(unsigned char*, char const*' 'TGAWriter::WriteToBuffer('; do
+    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)' 'ImageLoader::ConvertImageFormat(' 'ImageLoader::RotateImage180(' 'ImageLoader::RotateImageLeft(' 'ImageLoader::FlipImageVertically(' 'ImageLoader::FlipImageHorizontally(' 'ImageLoader::NormalizeNormalMapRGBA8888(' 'FloatBitMap_t::CompressTo8Bits(float)' 'FloatBitMap_t::FloatBitMap_t(int, int)' 'FloatBitMap_t::~FloatBitMap_t()' 'TGALoader::GetInfo(char const*' 'TGALoader::Load(unsigned char*, char const*' 'TGAWriter::WriteToBuffer('; do
       grep -Fq "$name" "$out/vtf-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/vtf-combined.o" "$out/objects/"*.o
@@ -523,7 +525,11 @@ PY
       echo "Unresolved bitmap provider or unsupported nothrow import" >&2
       exit 1
     fi
-    echo "VTF and bitmap conversion providers present; compile-only candidate"
+    if grep -E '[[:space:]](exit|_exit)$' "$out/vtf-combined-raw.txt"; then
+      echo "Unexpected process termination import in runtime texture archive" >&2
+      exit 1
+    fi
+    echo "VTF and bitmap conversion providers present; admitted to client link audit"
     cat "$out/vtf-combined-references.txt"
   elif [[ "$side" == donor_dmx ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/dmx-definitions-demangled.txt"

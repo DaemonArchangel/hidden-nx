@@ -390,6 +390,7 @@
         "pthread_mutexattr_settype",
         "pthread_self",
         "pthread_setspecific",
+        "putchar",
         "qsort",
         "raise",
         "read",
@@ -877,5 +878,16 @@
       "_exit"
     ],
     "evidence": "Pinned source/imports.c maps open to open_fake, read to read, close to close_fake and _exit to exit. libc_shim.c proc_redirect maps staged /proc/self/status to synthetic status with TracerPid 0; no native debugger detection. _exit wrapper may run cleanup. Both modules extract platformclock. No new strict exceptions or ceilings."
+  },
+  "texture_host_review": {
+    "source_commit": "d0eda546abe249f81974dd5470165fa223a3bc2d",
+    "source_run": 47407431679,
+    "source_job": 145301819773,
+    "report_job": 145306523217,
+    "wrapper_commit": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "reviewed_raw": [
+      "putchar"
+    ],
+    "evidence": "Pinned wrapper source/imports.c maps putchar to native putchar. Existing audited client imports cover all other expected runtime texture imports. Remove offline float bitmap file constructor and tools by exact pinned ownership function extraction; prohibit exit/_exit in combined texture archive. No strict exception or ceiling changes."
   }
 }
