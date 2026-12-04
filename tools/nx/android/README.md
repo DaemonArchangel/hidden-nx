@@ -83,3 +83,6 @@ At 9fbecff ten SDK archives and both relocatable links passed (client 274/server
 
 
 CI policy after 31e0acd: pushes run the full compile and actual strict-link attempt, then fail on any new link error or increased unresolved count relative to the fixed reviewed baseline. Known dependency debt is explicitly BLOCKED, not a successful shared link. Manual full coverage workflow dispatch defaults to strict (any unsuccessful shared link fails); direct script also defaults strict. No runnable payload on blocked audit. Exact APK ABI metadata remains necessary. Do not expand the known blocker baseline merely to turn a regression green.
+
+
+8ce7898 green development baseline verified (47236299566). New donor Tier3 model preview implementation compiles against Hidden's newer CMDL header, with exact pinned blob checks and temporary source adaptation for jiggle-state initialization, cleanup and actual procedural simulation. The client already provides real CJiggleBones. CI and runtime behavior remain unverified; strict linking and APK ABI gate outstanding.

@@ -43,6 +43,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
     # networking interface. Hidden only carries its forward declaration.
     if [[ "$side" == donor_tier2 ]]; then
       printf '/common/networksystem/inetworksystem.h\n'
+    elif [[ "$side" == donor_tier3 ]]; then
+      printf '/public/tier3/mdlutils.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -80,6 +82,14 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
       sha256sum "$up/engine/$rel" >> "$out/donor-source-sha256.txt"
     fi
   done < "$manifest"
+  if [[ "$side" == donor_tier3 ]]; then
+    # CMDL differs by Hidden-specific jiggle state. Check both reviewed versions.
+    test "$(git hash-object "$src/public/tier3/mdlutils.h")" = 6da78136a14c22bf592acf3118d1a7922c24e9d0
+    test "$(git hash-object "$up/engine/public/tier3/mdlutils.h")" = 1e04abd0551f14e74e111529d72506fd4b2ab21e
+    test "$(git hash-object "$up/engine/tier3/mdlutils.cpp")" = afe87294170bbfea31b7a43e17f862e413b4e6c4
+    python3 "$root/tools/nx/android/support/adapt-mdlutils.py" "$up/engine/tier3/mdlutils.cpp"
+    sha256sum "$up/engine/tier3/mdlutils.cpp" > "$out/adapted-mdlutils-sha256.txt"
+  fi
 fi
 python3 - "$header" <<'PY'
 import pathlib, sys
