@@ -32,7 +32,7 @@ git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine
 git -C "$up/engine" sparse-checkout init --no-cone
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server || "$side" == donor_vtf ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
@@ -55,6 +55,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
       printf '/dmxloader/dmxserializationdictionary.h\n/public/dmxloader/dmxloader.h\n/public/datamodel/idatamodel.h\n'
     elif [[ "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
       printf '/public/particles/particles.h\n/particles/psheet.h\n/particles/random_floats.h\n/particles/particles_internal.h\n'
+    elif [[ "$side" == donor_vtf ]]; then
+      printf '/public/vtf/vtf.h\n/public/bitmap/imageformat.h\n/public/tier0/vprof_telemetry.h\n/vtf/cvtf.h\n/vtf/s3tc_decode.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -67,7 +69,7 @@ test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
 python3 "$root/tools/nx/android/support/adapt-contextsort.py" "$src/public/tier1/UtlSortVector.h"
 sha256sum "$src/public/tier1/UtlSortVector.h" > "$out/contextsort-header-sha256.txt"
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server || "$side" == donor_vtf ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
@@ -124,6 +126,19 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     sha256sum "$up/engine/tier0/pch_tier0.h" > "$out/donor-extra-header-sha256.txt"
     python3 "$root/tools/nx/android/support/adapt-vprof-report.py" "$up/engine/tier0/vprof.cpp"
     sha256sum "$up/engine/tier0/vprof.cpp" > "$out/adapted-vprof-sha256.txt"
+  elif [[ "$side" == donor_vtf ]]; then
+    # Preserve Hidden's VTF 7.4 declarations and on-disk layout.
+    test "$(git hash-object "$src/public/vtf/vtf.h")" = 87e571e31ad234cfb68a03c97f1892f4f238a1c8
+    test "$(git hash-object "$up/engine/public/vtf/vtf.h")" = 977d79dfc56e826ebc45cfc3e2cc0a1be8e1e820
+    test "$(git hash-object "$src/public/bitmap/imageformat.h")" = 394e8bc65553fdcab838bb3da9a9d284806ac61f
+    test "$(git hash-object "$up/engine/public/bitmap/imageformat.h")" = 1f78b07807f4ae4e98d148393cce1aea1c05c95c
+    test "$(git hash-object "$src/public/tier0/vprof_telemetry.h")" = 74dcb284e11c17e5c64195e1778f0a2ca89b3eca
+    test "$(git hash-object "$up/engine/public/tier0/vprof_telemetry.h")" = 278b7de0d387f0889d4bdfbbac9b0eadec8d061c
+    test "$(git hash-object "$up/engine/vtf/vtf.cpp")" = 0dad472231312936d1c3cb17194e210ebaed081e
+    test "$(git hash-object "$up/engine/vtf/convert_x360.cpp")" = b0e0ee31af54cdcada74cd161ec0ac5cf1ddb9c0
+    test "$(git hash-object "$up/engine/vtf/cvtf.h")" = ebf6adbf93dae41904a045595e11f4720b9acf6f
+    test "$(git hash-object "$up/engine/vtf/s3tc_decode.h")" = 5cee891978a259e9859c70c3e6883154bc2b3cc7
+    sha256sum "$up/engine/vtf/"*.h > "$out/donor-extra-header-sha256.txt"
   elif [[ "$side" == donor_dmx ]]; then
     # The loader header differs only in pragma guards. Hidden's datamodel
     # deliberately widens handles; compile against its own interface.
@@ -322,7 +337,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof|donor_dmx|donor_particles_core|donor_particles_server)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof|donor_dmx|donor_particles_core|donor_particles_server|donor_vtf)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -395,7 +410,7 @@ for unit in $units; do
     flags+=(-mno-outline-atomics)
   fi
   source="$src/$unit"
-  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server || "$side" == donor_vtf ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]]; then
       source="$up/engine/$unit"
     fi
@@ -456,6 +471,16 @@ print("VProf exact combined import audit PASS")
 PY
     echo "VProf real profiling definitions and platform providers present; admitted to game link audit"
     cat "$out/vprof-combined-references.txt"
+  elif [[ "$side" == donor_vtf ]]; then
+    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vtf-definitions-demangled.txt"
+    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize('; do
+      grep -Fq "$name" "$out/vtf-definitions-demangled.txt"
+    done
+    "$bin/ld.lld" -r --error-limit=0 -o "$up/vtf-combined.o" "$out/objects/"*.o
+    "$bin/llvm-nm" --undefined-only --demangle "$up/vtf-combined.o" > "$out/vtf-combined-references.txt"
+    "$bin/llvm-nm" --undefined-only "$up/vtf-combined.o" > "$out/vtf-combined-raw.txt"
+    echo "VTF factory, destructor and deserializer definitions present; compile-only candidate"
+    cat "$out/vtf-combined-references.txt"
   elif [[ "$side" == donor_dmx ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/dmx-definitions-demangled.txt"
     for name in 'CDmxElement::GetAttribute(char const*) const' 'CDmxElement::HasAttribute(char const*) const'; do

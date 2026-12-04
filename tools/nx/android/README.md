@@ -218,3 +218,6 @@ e3af918 all applicable workflows green, verified client raw 164/strict 26, serve
 
 
 27e7d60 all triggered workflows green; client raw 164/strict 26, server raw 151/strict 15. Implement guest process status parsing and real process termination via pinned wrapper mappings, explicitly guest-visible synthetic TracerPid rather than Horizon debugger state; _exit maps to exit. Exact raw review only. Fix ARM64 nanosecond conversion overflow and add host tests. Runtime shutdown unverified; CI pending.
+
+
+c058f54 all applicable workflows green, client raw 166/strict 24, server raw 154/strict 14. Add pinned VTF candidate (vtf.cpp, convert_x360.cpp), retain Hidden VTF 7.4 headers and validate exact differing header blobs, require factory/deserializer definitions and combined import audit. Compile-only; review file layout and parser bounds before link admission. No dependency gate changes. CI pending.
