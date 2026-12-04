@@ -356,7 +356,7 @@ if [[ "$coverage" == support ]]; then
     "$up/test-scratchalloc" | tee "$out/scratchalloc-regression.txt"
   fi
   if [[ "$side" == platformclock_nx ]]; then
-    c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -fsanitize=undefined -fno-sanitize-recover=all "$root/tools/nx/android/support/test-platformclock.cpp" -o "$up/test-platformclock"
+    c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -fsanitize=undefined -fno-sanitize-recover=all -DHIDDEN_NX_CPU_MONITORING_HOST_TEST "$root/tools/nx/android/support/test-platformclock.cpp" "$src/tier0/cpumonitoring_nx.cpp" -o "$up/test-platformclock"
     "$up/test-platformclock" | tee "$out/platformclock-regression.txt"
   fi
   if [[ "$side" == tier1 ]]; then
@@ -481,6 +481,12 @@ if [[ "$coverage" == support && "$failed" == 0 ]]; then
   "$bin/llvm-nm" --defined-only --extern-only "$out/lib$side.a" > "$out/archive-definitions.txt"
   "$bin/llvm-nm" --undefined-only "$out/lib$side.a" > "$out/archive-references.txt"
   test "$(wc -l < "$out/archive-members.txt")" = "$(wc -l < "$out/support-source-list.txt")"
+  if [[ "$side" == platformclock_nx ]]; then
+    for name in GetCPUFrequencyResults SetCPUMonitoringInterval; do
+      grep -Eq "[[:space:]]T[[:space:]]+$name$" "$out/archive-definitions.txt"
+    done
+    echo "CPU monitoring unavailable-result ABI providers present"
+  fi
   if [[ "$side" == donor_vprof ]]; then
     # Fail if profiling was inadvertently compiled out. Audit exact imports
     # before the game link; do not rely on Android's shared libc++ for this path.

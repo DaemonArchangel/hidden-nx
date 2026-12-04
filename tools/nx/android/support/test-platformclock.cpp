@@ -1,6 +1,9 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
 #include "../../../../src/tier0/meminfo_core_nx.h"
 #include "../../../../src/tier0/cpuinfo_core_nx.h"
+#define PLATFORM_INTERFACE extern "C"
+#include "../../../../src/public/tier0/cpumonitoring.h"
+#undef PLATFORM_INTERFACE
 #include "../../../../src/public/vtf/vtf_bounds_nx.h"
 #include "../../../../src/public/bitmap/resample_bounds_nx.h"
 #include "../../../../src/public/bitmap/tga_decode_nx.h"
@@ -47,6 +50,16 @@ static bool DiagnosticTest(char *buffer, size_t capacity, const char *format, ..
 int main()
 {
     using namespace hidden_nx_clock;
+    for (unsigned interval : {0u, 1u, 2000u, 5000u, ~0u}) {
+        SetCPUMonitoringInterval(interval);
+        for (bool disabledResults : {false, true}) {
+            const CPUFrequencyResults frequency = GetCPUFrequencyResults(disabledResults);
+            assert(frequency.m_timeStamp == 0.0 && frequency.m_GHz == 0.0f &&
+                   frequency.m_percentage == 0.0f && frequency.m_lowestPercentage == 0.0f);
+            assert(!(frequency.m_GHz > 0.0f)); // Both HUD consumers hide unavailable data.
+        }
+    }
+    std::puts("CPU frequency unavailable-data ABI and monitoring interval regression PASS");
     // Synthetic epoch permits deterministic checking of units without sleeps.
     const uint64_t now = MonotonicNanoseconds();
     uint64_t previous = now;

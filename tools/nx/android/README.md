@@ -251,3 +251,6 @@ d0eda54 all applicable workflows green; all nine VTF/bitmap/TGA units and host d
 
 
 839ec9c all applicable workflows green; client strict 17/server strict 14. Link audits now emit archive member undefined references and standalone report attributes exact remaining C-linkage names to game objects and potential archive members (not proof of extraction). Older coverage runs still support game-only attribution. Pinned loader cross-module resolution means strict NDK failure alone does not establish missing native provider; review actual ABI and shared ownership before resolving engine singletons. No gate changes. CI pending.
+
+
+f2b3d6a latest three workflow lanes and exact blocker report green (client raw 160/strict 17, server raw 154/strict 14). Implement explicit unavailable CPU frequency results for the two audited HUD consumers, no monitoring thread or fake data. Assert exact return ABI, compile same implementation in host regression and ARM64 archive, require unmangled definitions. Target client strict 16/server 14, CI pending; runtime gates unchanged. Next: reference APK export provenance and shared allocator/KeyValues/commandline ownership, threadpool/VCR and optional Steam contract, complete links and load-order audit, real hardware smoke test, offline bots and 60 FPS profiling.
