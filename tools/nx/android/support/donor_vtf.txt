@@ -5,3 +5,5 @@ bitmap/ImageByteSwap.cpp
 bitmap/colorconversion.cpp
 bitmap/float_bm.cpp
 bitmap/float_bm2.cpp
+bitmap/tgaloader_nx.cpp
+bitmap/tgawriter.cpp

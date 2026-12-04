@@ -1,2 +1,4 @@
 public/nvtc.h
 public/ATI_Compress.h
+public/bitmap/tgaloader.h
+public/bitmap/tgawriter.h

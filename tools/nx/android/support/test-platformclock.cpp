@@ -1,6 +1,7 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
 #include "../../../../src/public/vtf/vtf_bounds_nx.h"
 #include "../../../../src/public/bitmap/resample_bounds_nx.h"
+#include "../../../../src/public/bitmap/tga_decode_nx.h"
 #include "../../../../src/tier0/processstatus_core_nx.h"
 #include "../../../../src/public/tier0/fasttimer_units_nx.h"
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
@@ -109,6 +110,24 @@ int main()
     assert(!KernelSize(4096,4096,1));
     assert(Gamma(2.2f,1) && !Gamma(0,1) && !Gamma(NAN,1) && !Gamma(1,INFINITY));
     std::puts("bitmap resampler scratch and gamma bounds PASS");
+    {
+        uint8_t tga[25]={0,0,10,0,0,0,0,0,0,0,0,0,2,0,2,0,24,0x30,0x83,1,2,3};
+        uint8_t pixels[16]={}; size_t used=0;
+        assert(hidden_nx_tga::Decode(tga,22,pixels,16,used)&&used==22);
+        for (int i=0;i<16;i+=4) assert(pixels[i]==3&&pixels[i+1]==2&&pixels[i+2]==1&&pixels[i+3]==255);
+        assert(!hidden_nx_tga::Decode(tga,21,pixels,16,used));
+        tga[18]=0x84; assert(!hidden_nx_tga::Decode(tga,22,pixels,16,used));
+        tga[18]=0x83; assert(!hidden_nx_tga::Decode(tga,22,pixels,15,used));
+        uint8_t gray[]={0,0,3,0,0,0,0,0,0,0,0,0,2,0,2,0,8,0x10,10,20,30,40};
+        assert(hidden_nx_tga::Decode(gray,sizeof(gray),pixels,16,used));
+        assert(pixels[0]==40&&pixels[4]==30&&pixels[8]==20&&pixels[12]==10);
+        uint8_t pal[]={0,1,1,5,0,2,0,24,0,0,0,0,2,0,1,0,8,0x20,1,2,3,4,5,6,5,6};
+        assert(hidden_nx_tga::Decode(pal,sizeof(pal),pixels,8,used));
+        assert(pixels[0]==3&&pixels[4]==6);
+        pal[25]=7; assert(!hidden_nx_tga::Decode(pal,sizeof(pal),pixels,8,used));
+        gray[12]=0; assert(!hidden_nx_tga::Decode(gray,sizeof(gray),pixels,16,used));
+    }
+    std::puts("TGA bounded RLE, palette index, orientation and truncation PASS");
     Clock real(now - 2000000000ULL);
     assert(real.Seconds() >= 2.0);
     assert(real.Milliseconds() >= 2000);

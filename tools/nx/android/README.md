@@ -233,3 +233,6 @@ ee5353b all triggered workflows green; VTF factory/deserializer/float resampler 
 
 
 4909fcf all applicable workflows green; resampler bounds and byte-swap provider verified. Add real colorconversion.cpp, float_bm.cpp and float_bm2.cpp to VTF compile candidate, pin independently reviewed source-thirdparty/stb_dxt.h revision and blob, preserve Hidden headers. Replace unsupported nothrow scratch imports with RAII malloc/free. Require actual conversion/flip/rotation/normalization/HDR definitions. Compile-only; extra tool dependencies and texture correctness require review. Gates unchanged.
+
+
+ba891a2 all triggered workflows green, seven VTF/bitmap units verified, no nothrow imports. Add bounded local TGA decoder and real Source conversion adapter, pinned writer with WriteToBuffer validation and correct grayscale/alpha header. Host fixtures for RLE, palette index, orientation and truncation. Compressed output and NPOT mip generation deliberately rejected for now; actual asset/runtime behavior and other writer methods outstanding. Compile-only, no gate changes.

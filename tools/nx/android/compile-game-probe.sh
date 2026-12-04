@@ -143,6 +143,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/bitmap/colorconversion.cpp")" = 72325520d6fdb9369a3cfeef9650db1d83173383
     test "$(git hash-object "$up/engine/bitmap/float_bm.cpp")" = f10264ec39c94dbcabfc2e3778257497d6d274e8
     test "$(git hash-object "$up/engine/bitmap/float_bm2.cpp")" = 2e113c71733766575623aa190a2e984f23fab927
+    test "$(git hash-object "$up/engine/bitmap/tgawriter.cpp")" = d1324fbca0762134f098b69034e036c3b2098041
+    python3 "$root/tools/nx/android/support/adapt-tgawriter.py" "$up/engine/bitmap/tgawriter.cpp"
     test "$(git hash-object "$src/public/bitmap/float_bm.h")" = f191a0943cac7d248a9286ca2b93cfac1c36af60
     test "$(git hash-object "$up/engine/public/bitmap/float_bm.h")" = ec538b0c11eb9936d7a6864d890c7bc8594a2318
     # Independently reviewed third-party revision, not a floating submodule checkout.
@@ -435,7 +437,7 @@ for unit in $units; do
   fi
   source="$src/$unit"
   if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server || "$side" == donor_vtf ]]; then
-    if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]]; then
+    if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]] && [[ "$side" != donor_vtf || "$unit" != bitmap/tgaloader_nx.cpp ]]; then
       source="$up/engine/$unit"
     fi
   fi
@@ -497,7 +499,7 @@ PY
     cat "$out/vprof-combined-references.txt"
   elif [[ "$side" == donor_vtf ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vtf-definitions-demangled.txt"
-    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)' 'ImageLoader::ConvertImageFormat(' 'ImageLoader::RotateImage180(' 'ImageLoader::RotateImageLeft(' 'ImageLoader::FlipImageVertically(' 'ImageLoader::FlipImageHorizontally(' 'ImageLoader::NormalizeNormalMapRGBA8888(' 'FloatBitMap_t::CompressTo8Bits(float)'; do
+    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)' 'ImageLoader::ConvertImageFormat(' 'ImageLoader::RotateImage180(' 'ImageLoader::RotateImageLeft(' 'ImageLoader::FlipImageVertically(' 'ImageLoader::FlipImageHorizontally(' 'ImageLoader::NormalizeNormalMapRGBA8888(' 'FloatBitMap_t::CompressTo8Bits(float)' 'TGALoader::GetInfo(char const*' 'TGALoader::Load(unsigned char*, char const*' 'TGAWriter::WriteToBuffer('; do
       grep -Fq "$name" "$out/vtf-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/vtf-combined.o" "$out/objects/"*.o
@@ -507,7 +509,7 @@ PY
       echo "Unresolved float RGBA resampling provider" >&2
       exit 1
     fi
-    if grep -E 'ImageLoader::(ConvertImageFormat|RotateImage180|RotateImageLeft|FlipImageVertically|FlipImageHorizontally|NormalizeNormalMapRGBA8888)\(|FloatBitMap_t::(CompressTo8Bits|~FloatBitMap_t)\(|std::nothrow' "$out/vtf-combined-references.txt"; then
+    if grep -E 'ImageLoader::(ConvertImageFormat|RotateImage180|RotateImageLeft|FlipImageVertically|FlipImageHorizontally|NormalizeNormalMapRGBA8888)\(|FloatBitMap_t::(CompressTo8Bits|~FloatBitMap_t)\(|TGALoader::(GetInfo|Load)\(|std::nothrow' "$out/vtf-combined-references.txt"; then
       echo "Unresolved bitmap provider or unsupported nothrow import" >&2
       exit 1
     fi
