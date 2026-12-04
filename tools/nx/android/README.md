@@ -74,3 +74,6 @@ At 28fc344 Tier3 donor and all seven original support lanes passed; Tier2 prefli
 
 
 At 391a747 Tier2 local material utility compiled and six of seven Tier2 units passed. The remaining factory unit needs the pinned donor's common/networksystem/inetworksystem.h (Hidden declares the pointer type but does not ship the interface definition). Sparse checkout now includes that exact header with overlap and hash verification. No new networking functionality added.
+
+
+At b1c0872 nine archives and both relocatable links pass (274 client / 222 server remaining names). Android-only p4helpers_nx archive uses Hidden's own declarations and real IP4 provider when present; unlike older donor it covers Delete/GetFileState and delegates SetFileType. No desktop project change. Optional provider absence handled explicitly; strict shared linking and APK metadata gate remain open. New archive pending CI.

@@ -78,7 +78,7 @@ PY
  # dt_recv/dt_send now compile with game side flags. Keep standalone
  # datatables as a compile regression, not a redundant link provider.
  # Reviewed Android donor subsets, compiled against Hidden headers.
- libraries=(tier1 mathlib choreoobjects donor_tier2 donor_tier3)
+ libraries=(tier1 mathlib choreoobjects donor_tier2 donor_tier3 p4helpers_nx)
  if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls jigglebones_client); fi
  archives=()
  : > "$out/support-archive-sha256.txt"
