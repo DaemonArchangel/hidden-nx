@@ -101,3 +101,6 @@ Reference APKs have been supplied and statically inventoried: Source Engine v1.1
 
 
 b7f536c full coverage verified green: 12 SDK archives, all 1203 game units, both relocatable links; strict undefined diagnostics 142 client/101 server, raw 263/220. Fast mutex symbol resolved. The reference tier0 TLS exports are namespaced; add local unnamespaced CThreadLocalBase using the existing pthread key shim contract. Pending CI; wrapper key reuse semantics and thread-local behavior need runtime validation. No final payload yet.
+
+
+f6b7c0d TLS lane compiled; four strict undefined diagnostics removed per side. The five added runtime imports (abort and four pthread key functions) are exact pinned host-table names. Server raw count increased by one; the regression gate now also checks the exact reviewed raw import inventory, rejecting any unreviewed name regardless of count. Strict final link remains mandatory for readiness and still fails. No hardware test yet.

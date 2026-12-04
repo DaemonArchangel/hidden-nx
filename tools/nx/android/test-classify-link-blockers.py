@@ -19,6 +19,13 @@ class TestBlockers(unittest.TestCase):
         self.assertTrue(self.check(mod.PREFIX + "Known\nld.lld: error: duplicate symbol: Other"))
     def test_raw_increase(self):
         self.assertTrue(self.check(mod.PREFIX + "Known", "x\ny\nz\n"))
+    def test_exact_raw_inventory(self):
+        baseline = dict(self.baseline, reviewed_raw_undefined=["x", "pthread_key_create"])
+        log = mod.PREFIX + "Known" + self.driver
+        self.assertEqual(mod.classify(log, "x\npthread_key_create\n", baseline)[0], [])
+        self.assertEqual(mod.classify(log, "x\n", baseline)[0], [])
+        self.assertIn("new raw undefined names: y", mod.classify(log, "y\n", baseline)[0])
+        self.assertTrue(mod.classify(mod.PREFIX + "New" + self.driver, "x\n", baseline)[0])
     def test_unknown_failure(self):
         self.assertTrue(self.check("compiler stopped"))
         self.assertTrue(self.check(mod.PREFIX + "Known", driver=False))

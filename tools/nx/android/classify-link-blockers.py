@@ -21,7 +21,8 @@ def classify(log, raw, baseline):
         elif re.search(r"\b(?:error|fatal error):", line, re.I) or re.search(r"\b(?:segmentation fault|killed|aborted|stack dump)\b", line, re.I):
             other.append(line)
     new = sorted(names - set(baseline["known_undefined"]))
-    count = len(set(raw.splitlines()) - {""})
+    raw_names = {line.strip() for line in raw.splitlines() if line.strip()}
+    count = len(raw_names)
     reasons = []
     if new:
         reasons.append("new undefined symbols: " + "; ".join(new))
@@ -29,6 +30,12 @@ def classify(log, raw, baseline):
         reasons.append("other linker errors: " + "; ".join(other))
     if not names or drivers != 1:
         reasons.append("unrecognized linker failure")
+    # An exact reviewed raw inventory catches name substitutions even when
+    # the count falls. Standard runtime imports still require explicit review.
+    if "reviewed_raw_undefined" in baseline:
+        new_raw = sorted(raw_names - set(baseline["reviewed_raw_undefined"]))
+        if new_raw:
+            reasons.append("new raw undefined names: " + "; ".join(new_raw))
     if count > baseline["max_raw_undefined"]:
         reasons.append(f"raw undefined count increased: {count}")
     return reasons, len(names), count
