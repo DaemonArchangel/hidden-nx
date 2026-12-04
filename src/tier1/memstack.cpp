@@ -57,6 +57,20 @@ CMemoryStack::~CMemoryStack()
 bool CMemoryStack::Init( unsigned maxSize, unsigned commitSize, unsigned initialCommit, unsigned alignment )
 {
 	Assert( !m_pBase );
+#if defined(__ANDROID__) && defined(__aarch64__)
+	// POSIX fallback is fully committed. Keep allocator ownership intact.
+	if (m_pBase || !hidden_nx_memstack::ValidConfiguration(maxSize, alignment) ||
+	    initialCommit > maxSize)
+		return false;
+	byte *base = static_cast<byte *>(MemAlloc_AllocAligned(maxSize, alignment));
+	if (!base)
+		return false;
+	m_maxSize = maxSize;
+	m_alignment = alignment;
+	m_pBase = m_pNextAlloc = base;
+	m_pCommitLimit = m_pAllocLimit = base + maxSize;
+	return true;
+#endif
 
 #ifdef _X360
 	m_bPhysical = false;
@@ -168,6 +182,10 @@ void CMemoryStack::Term()
 #endif
 		m_pBase = NULL;
 	}
+#if defined(__ANDROID__) && defined(__aarch64__)
+	m_pNextAlloc = m_pCommitLimit = m_pAllocLimit = NULL;
+	m_maxSize = 0;
+#endif
 }
 
 //-------------------------------------
@@ -224,6 +242,10 @@ bool CMemoryStack::CommitTo( byte *pNextAlloc ) RESTRICT
 
 void CMemoryStack::FreeToAllocPoint( MemoryStackMark_t mark, bool bDecommit )
 {
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	if (!m_pBase || !hidden_nx_memstack::ValidMark(mark, GetCurrentAllocPoint(), m_alignment))
+		return;
+	#endif
 	void *pAllocPoint = m_pBase + mark;
 	Assert( pAllocPoint >= m_pBase && pAllocPoint <= m_pNextAlloc );
 	
@@ -283,7 +305,11 @@ void CMemoryStack::FreeAll( bool bDecommit )
 void CMemoryStack::Access( void **ppRegion, unsigned *pBytes )
 {
 	*ppRegion = m_pBase;
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	*pBytes = GetCurrentAllocPoint();
+	#else
 	*pBytes = ( m_pNextAlloc - m_pBase);
+	#endif
 }
 
 //-------------------------------------

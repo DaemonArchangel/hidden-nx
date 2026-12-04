@@ -176,3 +176,6 @@ b811458 five workflows green; diagnostic groups host and ARM64 checks passed. Ad
 
 
 Standalone report 47349602955 verified client raw 213/strict 75, server raw 163/strict 27, both shared links BLOCKED. Start donor_dmx compile-only lane with five actual pinned loader units, exact source/header contracts and combined unresolved inventory. Hidden's widened datamodel handle interface preserved; no archive admission until compile and imports reviewed. Particle header differs substantially; no blind donor import. CI pending.
+
+
+6421206 DMX all five units and combined candidate audit passed. Existing Tier1 contains required serialization/unique-ID/memory-stack sources; UUID implementation is incomplete on non-Windows. Harden ARM64 CMemoryStack checked allocation rounding, initialization, rewind and termination; preserve engine allocator ownership and full-commit fallback. Host bounds regression added. No DMX archive admission or linker gate changes yet. CI pending.

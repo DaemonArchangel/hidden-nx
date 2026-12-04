@@ -7,6 +7,10 @@
 #ifndef MEMSTACK_H
 #define MEMSTACK_H
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include "tier1/memstack_bounds_nx.h"
+#endif
+
 #if defined( _WIN32 )
 #pragma once
 #endif
@@ -69,6 +73,19 @@ private:
 FORCEINLINE void *CMemoryStack::Alloc( unsigned bytes, bool bClear ) RESTRICT
 {
 	Assert( m_pBase );
+#if defined(__ANDROID__) && defined(__aarch64__)
+	if (!m_pBase)
+		return NULL;
+	unsigned rounded;
+	if (!hidden_nx_memstack::AllocationSize(bytes, m_alignment,
+		static_cast<unsigned>(m_pAllocLimit - m_pNextAlloc), rounded))
+		return NULL;
+	void *result = m_pNextAlloc;
+	if (bClear)
+		memset(result, 0, rounded);
+	m_pNextAlloc += rounded;
+	return result;
+#else
 
 	int alignment = m_alignment;
 	if ( bytes )
@@ -100,6 +117,7 @@ FORCEINLINE void *CMemoryStack::Alloc( unsigned bytes, bool bClear ) RESTRICT
 	m_pNextAlloc = pNextAlloc;
 
 	return pResult;
+#endif
 }
 
 //-------------------------------------
@@ -113,7 +131,11 @@ inline int CMemoryStack::GetMaxSize()
 
 inline int CMemoryStack::GetUsed() 
 { 
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	return m_pBase ? static_cast<int>(m_pNextAlloc - m_pBase) : 0;
+	#else
 	return ( m_pNextAlloc - m_pBase ); 
+	#endif
 }
 
 //-------------------------------------
@@ -127,7 +149,11 @@ inline void *CMemoryStack::GetBase()
 
 inline MemoryStackMark_t CMemoryStack::GetCurrentAllocPoint()
 {
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	return m_pBase ? static_cast<MemoryStackMark_t>(m_pNextAlloc - m_pBase) : 0;
+	#else
 	return ( m_pNextAlloc - m_pBase );
+	#endif
 }
 
 //-----------------------------------------------------------------------------

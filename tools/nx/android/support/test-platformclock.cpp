@@ -5,6 +5,7 @@
 #include "../../../../src/tier0/assertcontext_core_nx.h"
 #include "../../../../src/tier0/spewgroups_core_nx.h"
 #include "../../../../src/tier0/spewcallback_core_nx.h"
+#include "../../../../src/public/tier1/memstack_bounds_nx.h"
 #include <cstring>
 #include <cassert>
 #include <cstdio>
@@ -335,5 +336,31 @@ int main()
     }
     assert(!callbackContext.Get());
     std::puts("spew callback context recursion guard, thread isolation and restoration PASS");
+    using namespace hidden_nx_memstack;
+    assert(ValidConfiguration(1024, 16));
+    assert(!ValidConfiguration(0, 16));
+    assert(!ValidConfiguration(1024, 0));
+    assert(!ValidConfiguration(1024, 12));
+    assert(!ValidConfiguration(UINT_MAX, 16));
+    assert(!ValidConfiguration(8, 16));
+    unsigned rounded = 77;
+    assert(AllocationSize(0, 16, 16, rounded) && rounded == 16);
+    assert(AllocationSize(17, 16, 32, rounded) && rounded == 32);
+    assert(!AllocationSize(17, 16, 31, rounded) && rounded == 32);
+    assert(!AllocationSize(UINT_MAX, 16, UINT_MAX, rounded));
+    assert(!AllocationSize(1, 0, 64, rounded));
+    assert(ValidMark(0, 32, 16));
+    assert(ValidMark(32, 32, 16));
+    assert(!ValidMark(33, 32, 16));
+    assert(!ValidMark(1, 32, 16));
+    for (unsigned alignment : {4u, 8u, 16u, 64u, 4096u})
+        for (unsigned bytes = 0; bytes < 8192; ++bytes)
+        {
+            const uint64_t expected = bytes ? ((uint64_t(bytes) + alignment - 1) / alignment) * alignment : alignment;
+            assert(AllocationSize(bytes, alignment, 8192, rounded));
+            assert(rounded == expected);
+            assert(!AllocationSize(bytes, alignment, rounded - 1, rounded));
+        }
+    std::puts("memory stack allocation overflow, alignment and mark bounds PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }
