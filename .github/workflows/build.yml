@@ -66,8 +66,8 @@ jobs:
   linux:
     name: Linux ${{ matrix.configuration }}
     runs-on: ubuntu-24.04
-    container:
-      image: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
+    env:
+      SNIPER_IMAGE: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:latest
     strategy:
       fail-fast: false
       matrix:
@@ -76,10 +76,32 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Pull Steam Runtime SDK with bounded retries
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if timeout --kill-after=15s 5m docker pull "$SNIPER_IMAGE"; then
+              docker image inspect "$SNIPER_IMAGE" --format '{{.Id}}'
+              exit 0
+            fi
+            if [[ "$attempt" != 4 ]]; then sleep "$((attempt * 20))"; fi
+          done
+          echo "::error::Steam Runtime SDK download failed after four attempts"
+          exit 1
+
       - name: Build
         env:
-          HIDDEN_IN_SNIPER: '1'
-        run: src/buildhidden ${{ matrix.configuration }}
+          BUILD_CONFIGURATION: ${{ matrix.configuration }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --pull=never \
+            -e HIDDEN_IN_SNIPER=1 \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=$GITHUB_WORKSPACE" \
+            --workdir "$GITHUB_WORKSPACE" \
+            --entrypoint /bin/bash "$SNIPER_IMAGE" \
+            -e -c 'src/buildhidden "$1"' _ "$BUILD_CONFIGURATION"
 
       - name: Upload binaries
         uses: actions/upload-artifact@v7

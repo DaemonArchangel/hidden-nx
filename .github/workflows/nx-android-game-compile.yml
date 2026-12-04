@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/nx-android-game-compile.yml'
       - 'tools/nx/android/compile-game-probe.sh'
+      - 'tools/nx/android/select-ndk.sh'
+      - 'tools/nx/android/test-select-ndk.sh'
       - 'src/**'
   workflow_dispatch:
 permissions:
@@ -21,15 +23,7 @@ jobs:
       - name: Select pinned Android NDK
         shell: bash
         run: |
-          set -euo pipefail
-          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          test -n "$sdk"
-          ndk="$sdk/ndk/27.2.12479018"
-          if [[ ! -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" ]]; then
-            "$sdk/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
-          fi
-          test -x "$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
-          echo "ANDROID_NDK_HOME=$ndk" >> "$GITHUB_ENV"
+          bash tools/nx/android/select-ndk.sh
       - name: Compile representative actual Hidden translation units
         shell: bash
         run: |

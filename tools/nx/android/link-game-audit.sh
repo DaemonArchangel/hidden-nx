@@ -110,6 +110,10 @@ PY
  fi
  "$bin/llvm-nm" --undefined-only "$out/work/game-with-support.o" > "$out/support-unresolved.txt"
  "$bin/llvm-nm" --undefined-only --demangle "$out/work/game-with-support.o" > "$out/support-unresolved-demangled.txt"
+ # Expose exact raw import names and binding for metadata-only APK comparison.
+ echo "BEGIN RAW CANDIDATE IMPORTS ($side)"
+ cat "$out/support-unresolved.txt"
+ echo "END RAW CANDIDATE IMPORTS ($side)"
  # Collect externally visible definitions before final shared linking.
  # This is a candidate export set, not a dynamic symbol table or ABI proof.
  "$bin/llvm-readelf" --symbols --wide "$out/work/game-with-support.o" |

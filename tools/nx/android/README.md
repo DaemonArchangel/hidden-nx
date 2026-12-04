@@ -95,3 +95,6 @@ Reference APKs have been supplied and statically inventoried: Source Engine v1.1
 
 
 616cba6 coverage verified green, 263 client and 220 server raw undefined names, strict links still blocked. Actual APK exports a 32-bit fast mutex Lock incompatible with Hidden's 64-bit owner. Local Android-only contention implementation uses Hidden layout and correct ARM64 CPU yield/hardware fences; SDK support lane threadfastmutex_nx added. No desktop behavior changes. CI and runtime contention testing pending; not evidence of cross-module mutex layout compatibility.
+
+
+3f752f5 all twelve SDK support lanes pass, but full coverage was blocked by a premature EOF during NDK download, and Linux desktop release by Steam Runtime registry timeout. Shared NDK setup now retries the exact r27c package and verifies tool availability/revision; raw candidate import records are printed in the link logs between BEGIN/END markers for local APK ABI comparison. No link or compilation failures are ignored. Full CI revalidation pending.
