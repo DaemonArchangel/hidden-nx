@@ -1,2 +1,3 @@
 tier0/platformclock_nx.cpp
 tier0/timestamplog_nx.cpp
+tier0/diagnostic_nx.cpp

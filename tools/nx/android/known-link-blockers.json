@@ -312,6 +312,7 @@
         "__aarch64_ldadd8_acq_rel",
         "__aarch64_swp4_acq_rel",
         "__aarch64_swp8_acq_rel",
+        "__android_log_write",
         "__cxa_atexit",
         "__cxa_begin_catch",
         "__cxa_guard_abort",
@@ -659,6 +660,7 @@
         "__aarch64_ldadd8_acq_rel",
         "__aarch64_swp4_acq_rel",
         "__aarch64_swp8_acq_rel",
+        "__android_log_write",
         "__cxa_allocate_exception",
         "__cxa_atexit",
         "__cxa_begin_catch",
@@ -837,5 +839,13 @@
       "localtime_r"
     ],
     "reason": "Direct pinned wrapper newlib providers; reentrant caller-owned calendar conversion. Android standard field offsets checked at compile time; extension fields/timezone runtime not verified."
+  },
+  "diagnostic_host_review": {
+    "wrapper": "NaGaa95/css_nx@941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "path": "source/imports.c",
+    "symbols": [
+      "__android_log_write"
+    ],
+    "reason": "Pinned direct provider calls debugPrintf with tag and literal payload; NDK strict link resolves via existing -llog. Priority is not interpreted by wrapper, so severity is also in tag."
   }
 }

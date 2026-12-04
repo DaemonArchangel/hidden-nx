@@ -1,6 +1,7 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
 #include "../../../../src/tier0/timestamplog_core_nx.h"
+#include "../../../../src/tier0/diagnostic_core_nx.h"
 #include <cstring>
 #include <cassert>
 #include <cstdio>
@@ -12,6 +13,15 @@ static bool FormatTest(char *buffer, size_t capacity, const char *format, ...)
     va_list args;
     va_start(args, format);
     const bool result = hidden_nx_timestamplog::FormatMessage(buffer, capacity, format, args);
+    va_end(args);
+    return result;
+}
+
+static bool DiagnosticTest(char *buffer, size_t capacity, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    const bool result = hidden_nx_diagnostic::Format(buffer, capacity, format, args);
     va_end(args);
     return result;
 }
@@ -215,5 +225,19 @@ int main()
     assert(!FormatTest(log, 0, "%s", "bad"));
     assert(!FormatTest(log, sizeof(log), nullptr));
     std::puts("timestamp log bounded formatting and concurrent monotonic timeline PASS");
+    char diagnostic[32];
+    memset(diagnostic, 'X', sizeof(diagnostic));
+    assert(DiagnosticTest(diagnostic, sizeof(diagnostic), "%s %d\n%s", "line", 17, "next"));
+    assert(strcmp(diagnostic, "line 17\nnext") == 0);
+    assert(DiagnosticTest(diagnostic, 5, "%s", "0123456789"));
+    assert(strcmp(diagnostic, "0123") == 0);
+    assert(diagnostic[5] == '1');
+    assert(DiagnosticTest(diagnostic, 1, "%s", "x") && diagnostic[0] == '\0');
+    assert(!DiagnosticTest(diagnostic, 0, "%s", "bad"));
+    assert(!DiagnosticTest(nullptr, 5, "%s", "bad"));
+    assert(!DiagnosticTest(diagnostic, sizeof(diagnostic), nullptr) && diagnostic[0] == '\0');
+    assert(DiagnosticTest(diagnostic, sizeof(diagnostic), "%s", "%n literal"));
+    assert(strcmp(diagnostic, "%n literal") == 0);
+    std::puts("early diagnostic bounded formatting and literal payload PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

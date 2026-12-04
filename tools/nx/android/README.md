@@ -158,3 +158,6 @@ d5b3af3 five workflows green, calendar host regression passed. Add timezone-inde
 
 
 25f9dce all five workflows green; 7,840 UTC comparison tests passed. Add real opt-in COM_TimestampedLog via engine-owned CommandLine_Tier0/Msg, monotonic benchmark-independent microsecond stamps, atomic timeline and bounded single-line formatting. No file sink or ETW on NX; command-line provider and runtime log delivery remain unresolved. Host regression added, no raw allowlist or strict gate edits. CI pending.
+
+
+fc25afa all five workflows green; timestamp log host and ARM64 compile checks passed. Add bounded early Msg/Warning/Log/Error and va_list counterparts through pinned wrapper __android_log_write, fatal abort and severity tags, with exact import review and host formatting regression. No general Spew callback/group/console dispatch yet; no strict gate or raw ceiling changes. CI pending.
