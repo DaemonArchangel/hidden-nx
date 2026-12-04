@@ -144,6 +144,12 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/public/particles/particles.h")" = 3fb9dfdf7f16e4d02faf96e22d7840aa1f0d8977
     test "$(git hash-object "$up/engine/particles/particles.cpp")" = 73acbeb0430a7e4de327cbd5a9532109faff3e26
     test "$(git hash-object "$up/engine/particles/addbuiltin_ops.cpp")" = b583b6ab71ad63cd833c5803caed1e18b4624eb2
+    test "$(git hash-object "$up/engine/particles/builtin_particle_emitters.cpp")" = 8e1c7286cfeba1376386cf34c6b65734165e6e36
+    test "$(git hash-object "$up/engine/particles/builtin_particle_forces.cpp")" = 1495526cec00631181f291e47c0bea6e933d8046
+    test "$(git hash-object "$up/engine/particles/builtin_constraints.cpp")" = 5658972e14b1b42709165b97ceb5e85ca74fa8d1
+    test "$(git hash-object "$up/engine/particles/builtin_initializers.cpp")" = bdfde7bc949e1025f582b0c02632203429285e69
+    test "$(git hash-object "$up/engine/particles/builtin_particle_ops.cpp")" = 0d8acdff42df8a8b7e8753cf45a4a4fed3efb9f8
+    test "$(git hash-object "$up/engine/particles/builtin_particle_render_ops.cpp")" = 966b1550988d882b8bfe2beefc35c347d68489d1
     test "$(git hash-object "$up/engine/particles/psheet.h")" = 9614f75c9f548f2c1349f144049908d20a28520c
     test "$(git hash-object "$up/engine/particles/random_floats.h")" = 8054e3da6a416bf9d73ba143c2a5471b10e03562
     test "$(git hash-object "$up/engine/particles/particles_internal.h")" = c327cbf0eafee5c00e8827e6c299e170fca41370
@@ -455,13 +461,17 @@ PY
     cat "$out/dmx-combined-references.txt"
   elif [[ "$side" == donor_particles_core ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/particles-definitions-demangled.txt"
-    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()'; do
+    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()'; do
       grep -Fq "$name" "$out/particles-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/particles-combined.o" "$out/objects/"*.o
     "$bin/llvm-nm" --undefined-only --demangle "$up/particles-combined.o" > "$out/particles-combined-references.txt"
     "$bin/llvm-nm" --undefined-only "$up/particles-combined.o" > "$out/particles-combined-raw.txt"
-    echo "Particle core candidate definitions and combined import inventory present; not admitted to game link"
+    if grep -E '[[:space:]]AddBuiltInParticle(Emitters|ForceGenerators|Constraints|Initializers|Operators|Renderers)\(\)' "$out/particles-combined-references.txt"; then
+      echo "Unresolved built-in particle registration" >&2
+      exit 1
+    fi
+    echo "Particle core and six builtin registration definitions present; not admitted to game link"
     cat "$out/particles-combined-references.txt"
   fi
 fi

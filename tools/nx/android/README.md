@@ -194,3 +194,6 @@ Failed coverage report 47372441079 identified sole regression __aarch64_ldadd8_r
 
 
 dd57b95 atomic import audit and all triggered workflows green; verified client raw 211/strict 73, server raw 163/strict 27. Begin pinned particle core compile candidate (particles.cpp and addbuiltin_ops.cpp) against Hidden layout, preserve newer control-point defaults and initialize active CP. Exact donor/private headers and source hashes enforced; no game archive admission until compile/import review. Sheet and sorting adaptations remain outstanding. CI pending.
+
+
+b7d4567 all four workflows green; particle core job 145184666036 passed. Add six pinned built-in particle implementation families to the compile-only candidate, check exact blob identities and all registration definitions, reject remaining registration imports. Sheet parser, render sorting and runtime interface checks still outstanding. No game-link admission or dependency gate changes. CI pending.

@@ -1,2 +1,8 @@
 particles/particles.cpp
 particles/addbuiltin_ops.cpp
+particles/builtin_particle_emitters.cpp
+particles/builtin_particle_forces.cpp
+particles/builtin_constraints.cpp
+particles/builtin_initializers.cpp
+particles/builtin_particle_ops.cpp
+particles/builtin_particle_render_ops.cpp
