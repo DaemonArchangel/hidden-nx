@@ -340,6 +340,7 @@
         "dlopen",
         "dlsym",
         "expf",
+        "fmod",
         "fmodf",
         "free",
         "g_ClockSpeed",
@@ -847,5 +848,14 @@
       "__android_log_write"
     ],
     "reason": "Pinned direct provider calls debugPrintf with tag and literal payload; NDK strict link resolves via existing -llog. Priority is not interpreted by wrapper, so severity is also in tag."
+  },
+  "particle_host_review": {
+    "source_commit": "973c69cb7ffe923e9df9c1f835f38550b2b23f03",
+    "source_job": 145208155711,
+    "wrapper_commit": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "reviewed_raw": [
+      "fmod"
+    ],
+    "evidence": "Combined particle candidate imports fmod; pinned NaGaa95/css_nx source/imports.c explicitly maps { \"fmod\", (uintptr_t)&fmod }. Already reviewed on server. Exact client raw admission only; no strict blocker or ceiling change. pthread_once removed in favor of existing C++ guarded static initialization."
   }
 }

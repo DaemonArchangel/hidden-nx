@@ -485,7 +485,11 @@ PY
       echo "Unresolved particle render list" >&2
       exit 1
     fi
-    echo "Particle core, six builtin families, sheet and render list providers present; not admitted to game link"
+    if grep -E '[[:space:]]pthread_once$' "$out/particles-combined-raw.txt"; then
+      echo "Unexpected particle render list once dependency" >&2
+      exit 1
+    fi
+    echo "Particle core, six builtin families, sheet, render list and dictionary providers present; admitted to client game link audit"
     cat "$out/particles-combined-references.txt"
   fi
 fi

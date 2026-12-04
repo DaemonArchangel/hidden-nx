@@ -206,3 +206,6 @@ d332524 four workflows green; all eight particle units and six registration defi
 
 
 25382b8 particle sort and numerical regression jobs passed. Adapt actual dictionary lifecycle: delete both disjoint owned definition maps, tolerate null name slots, implement RecreateDictionary with live-collection guard and replacement allocation, uncache and release render cache while retaining registered operators. Host ownership guard test and required definition check. Active collection reset is deferred, actual map transition/runtime ABI unverified. No game-link admission or gate changes yet.
+
+
+973c69c all five workflows green; ten particle units plus dictionary/sheet/render tests verified. Admit complete particle archive to client grouped link, replace pthread_once with existing guarded-static TLS key initialization and audit absence of pthread_once. Exact reviewed client raw fmod import mapped by pinned wrapper (already approved on server); strict gate and ceilings unchanged. Server SWDS particle build remains outstanding. CI pending.

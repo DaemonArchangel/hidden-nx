@@ -14,22 +14,23 @@ data = data[:data.index(anchor)] + b'''
 #include <stdlib.h>
 
 namespace {
-pthread_key_t g_renderListKey;
-pthread_once_t g_renderListOnce = PTHREAD_ONCE_INIT;
-void InitRenderListKey()
+pthread_key_t CreateRenderListKey()
 {
-    if (pthread_key_create(&g_renderListKey, free) != 0)
+    pthread_key_t key;
+    if (pthread_key_create(&key, free) != 0)
         abort();
+    return key;
 }
 ParticleRenderData_t *RenderListStorage()
 {
-    if (pthread_once(&g_renderListOnce, InitRenderListKey) != 0)
-        abort();
-    auto *records = static_cast<ParticleRenderData_t *>(pthread_getspecific(g_renderListKey));
+    // Module-resident key; use the already audited C++ static guard path.
+    // Workers must terminate before unloading this module.
+    static const pthread_key_t key = CreateRenderListKey();
+    auto *records = static_cast<ParticleRenderData_t *>(pthread_getspecific(key));
     if (!records)
     {
         records = static_cast<ParticleRenderData_t *>(malloc(sizeof(ParticleRenderData_t) * MAX_PARTICLES_IN_A_SYSTEM));
-        if (!records || pthread_setspecific(g_renderListKey, records) != 0)
+        if (!records || pthread_setspecific(key, records) != 0)
             abort();
     }
     return records;
