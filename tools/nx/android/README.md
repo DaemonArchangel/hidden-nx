@@ -98,3 +98,6 @@ Reference APKs have been supplied and statically inventoried: Source Engine v1.1
 
 
 3f752f5 all twelve SDK support lanes pass, but full coverage was blocked by a premature EOF during NDK download, and Linux desktop release by Steam Runtime registry timeout. Shared NDK setup now retries the exact r27c package and verifies tool availability/revision; raw candidate import records are printed in the link logs between BEGIN/END markers for local APK ABI comparison. No link or compilation failures are ignored. Full CI revalidation pending.
+
+
+b7f536c full coverage verified green: 12 SDK archives, all 1203 game units, both relocatable links; strict undefined diagnostics 142 client/101 server, raw 263/220. Fast mutex symbol resolved. The reference tier0 TLS exports are namespaced; add local unnamespaced CThreadLocalBase using the existing pthread key shim contract. Pending CI; wrapper key reuse semantics and thread-local behavior need runtime validation. No final payload yet.
