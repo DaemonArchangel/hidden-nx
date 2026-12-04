@@ -362,6 +362,11 @@ for unit in $units; do
     done
     flags+=(-std=gnu11)
   fi
+  # Tegra X1 implements ARMv8.0 exclusive loads/stores. Keep the object-ID
+  # counter self-contained rather than importing an outlined atomic helper.
+  if [[ "$side" == tier1 && "$unit" == tier1/uniqueid.cpp ]]; then
+    flags+=(-mno-outline-atomics)
+  fi
   source="$src/$unit"
   if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]]; then
@@ -373,6 +378,14 @@ for unit in $units; do
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
+    if [[ "$side" == tier1 && "$unit" == tier1/uniqueid.cpp ]]; then
+      if grep -E '[[:space:]]__aarch64_' "$out/$name-undefined.txt"; then
+        echo "Unexpected outlined atomic dependency in ARM64 object IDs" >&2
+        failed=1
+      else
+        echo "ARM64 object ID atomic import audit PASS"
+      fi
+    fi
   else
     printf '%s\tFAIL\n' "$unit" >> "$out/summary.tsv"
     echo "First compiler diagnostics for $unit:"

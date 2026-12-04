@@ -188,3 +188,6 @@ Standalone report 47349602955 verified client raw 213/strict 75, server raw 163/
 
 
 3dbdda9 four workflows green, full coverage failed after game compilation; 2048 context-local sort differential cases passed, DMX compiled. Report now accepts failed coverage and exposes exact regression reasons and partial-link diagnostics. Strict gate unchanged; underlying linker failure pending exact evidence.
+
+
+Failed coverage report 47372441079 identified sole regression __aarch64_ldadd8_relax; client raw 212/strict 73, server raw 163/strict 27. Compile ARM64 Tier1 uniqueid.cpp with -mno-outline-atomics and reject any outlined atomic import in its object; retain real atomic semantics on Tegra X1. No dependency gate changes. CI pending.
