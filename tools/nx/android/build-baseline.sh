@@ -26,6 +26,7 @@ if [[ "$mode" == candidate ]]; then
   git -C "$hl2" rev-parse HEAD > "$out/hl2-revision.txt"
   cp "$hl2/LICENSE" "$out/hl2-license.txt"
   python3 "$repo/tools/nx/android/apply-hl2-improvements.py" "$src" "$hl2" | tee "$out/overlay.log"
+  python3 "$repo/tools/nx/android/apply-tls-generation.py" "$src" | tee -a "$out/overlay.log"
   git -C "$src" diff > "$out/overlay.diff.txt"
   git -C "$src" status --short >> "$out/overlay.log"
 fi

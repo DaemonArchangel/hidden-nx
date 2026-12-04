@@ -116,3 +116,6 @@ Spin RW lock e8bde9f verified all workflows green; raw 260/217 and strict undefi
 
 
 ea2f09d event synchronization verified green (27 coverage jobs, strict undefined 128 client/87 server). New Android workerprotocol_nx support lane implements worker-side request observation and reply against Hidden's functor-aware fields and existing manual-reset events. Caller-side Call/WaitForReply, constructor and CThread lifecycle are still outstanding. No strict gate relaxation; pending CI and runtime tests.
+
+
+7f763c9 all workflows passed, 17 SDK lanes and strict undefined 126 client/85 server. Candidate wrapper now patches the exact pinned TLS key table region with generation-tagged per-thread slots to prevent stale values after key reuse and keep destructor re-entry on the same storage. Unmodified baseline preserved; host sanitizer regression and candidate build pending CI. Key lifetime must still be coordinated against in-flight destructor callbacks. Worker creation/dispatch and strict linkage remain outstanding.

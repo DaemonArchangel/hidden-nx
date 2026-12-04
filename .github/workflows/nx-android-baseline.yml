@@ -19,6 +19,8 @@ jobs:
           set -euxo pipefail
           bash -n tools/nx/android/build-baseline.sh
           python3 -m py_compile tools/nx/android/*.py
+          cc -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-pie -no-pie tools/nx/android/test-tls-generation.c -pthread -o /tmp/hidden-tls-generation-test
+          /tmp/hidden-tls-generation-test
           git init /tmp/hl2_nx
           git -C /tmp/hl2_nx remote add origin https://github.com/NaGaa95/hl2_nx.git
           git -C /tmp/hl2_nx fetch --depth=1 origin 46158455bda776e654811a4c65fea6ac3cec1fde
