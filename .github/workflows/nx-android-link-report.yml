@@ -1,5 +1,8 @@
 name: Hidden-NX Android link blocker report
 on:
+  push:
+    branches: [nx-android-compat]
+    paths: ['.github/workflows/nx-android-link-report.yml']
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -17,7 +20,7 @@ permissions:
 
 jobs:
   report:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -29,6 +32,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            RUN_ID="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/440126086/runs?branch=nx-android-compat&status=success&event=push&per_page=1" --jq '.workflow_runs[0].id')"
+            printf 'RUN_ID=%s\n' "$RUN_ID" >> "$GITHUB_ENV"
+          fi
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/coverage-run.json"
           python3 - "$RUNNER_TEMP/coverage-run.json" <<'PY'
