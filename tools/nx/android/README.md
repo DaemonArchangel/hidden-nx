@@ -104,3 +104,6 @@ b7f536c full coverage verified green: 12 SDK archives, all 1203 game units, both
 
 
 f6b7c0d TLS lane compiled; four strict undefined diagnostics removed per side. The five added runtime imports (abort and four pthread key functions) are exact pinned host-table names. Server raw count increased by one; the regression gate now also checks the exact reviewed raw import inventory, rejecting any unreviewed name regardless of count. Strict final link remains mandatory for readiness and still fails. No hardware test yet.
+
+
+Exact raw-name gate passed dfc6ef9 coverage (24 jobs); TLS strict debt 138 client / 97 server. Add Android ARM64 Hidden-owned CThreadSpinRWLock implementation with atomic 64-bit state transitions and bounded contention backoff. Donor engine uses different layout. New support lane threadspinrwlock_nx pending CI; no claim of runtime correctness or final linkage. Existing raw/strict regression contracts unchanged.

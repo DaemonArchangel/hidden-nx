@@ -766,6 +766,9 @@ template <typename T>
 class CInterlockedIntT
 {
 public:
+#if defined(__ANDROID__) && defined(__aarch64__)
+	T LoadAcquire() const { return __atomic_load_n(&m_value, __ATOMIC_ACQUIRE); }
+#endif
 	CInterlockedIntT() : m_value( 0 ) 				{ COMPILE_TIME_ASSERT( ( sizeof(T) == sizeof(int32) ) || ( sizeof(T) == sizeof(int64) ) ); }
 
 	CInterlockedIntT( T value ) : m_value( value ) 	{}
@@ -1563,7 +1566,11 @@ public:
 	void UnlockWrite() const { const_cast<CThreadSpinRWLock *>(this)->UnlockWrite(); }
 
 private:
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	struct alignas(8) LockInfo_t
+	#else
 	struct LockInfo_t
+	#endif
 		{
 			// FIXME(johns): ThreadId_t is 64bits in 64bit linux. So we just kinda truncate it to 32bit, but we should
 			//               probably have a hashed/uniquifying way to do that. Right now pthred_self is %fs where the
@@ -1572,6 +1579,16 @@ private:
 			int		m_nReaders;
 		};
 
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	LockInfo_t LoadLockInfo() const
+	{
+		static_assert(sizeof(LockInfo_t) == 8 && alignof(LockInfo_t) == 8, "spin lock state layout");
+		static_assert(__atomic_always_lock_free(8, nullptr), "ARM64 lock state must be lock-free");
+		LockInfo_t value;
+		__atomic_load(&m_lockInfo, &value, __ATOMIC_ACQUIRE);
+		return value;
+	}
+	#endif
 	bool AssignIf( const LockInfo_t &newValue, const LockInfo_t &comperand );
 	bool TryLockForWrite( const uint32 threadId );
 	void SpinLockForWrite( const uint32 threadId );
@@ -2103,19 +2120,35 @@ inline void CThreadRWLock::UnlockRead()
 
 inline bool CThreadSpinRWLock::AssignIf( const LockInfo_t &newValue, const LockInfo_t &comperand )
 {
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	LockInfo_t expected = comperand;
+	LockInfo_t desired = newValue;
+	return __atomic_compare_exchange(&m_lockInfo, &expected, &desired, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+	#else
 	return ThreadInterlockedAssignIf64( (int64 *)&m_lockInfo, *((int64 *)&newValue), *((int64 *)&comperand) );
+	#endif
 }
 
 inline bool CThreadSpinRWLock::TryLockForWrite( const uint32 threadId )
 {
 	// In order to grab a write lock, there can be no readers and no owners of the write lock
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	const LockInfo_t observed = LoadLockInfo();
+	if (observed.m_nReaders != 0 || observed.m_writerId != 0)
+	#else
 	if ( m_lockInfo.m_nReaders > 0 || ( m_lockInfo.m_writerId && m_lockInfo.m_writerId != threadId ) )
+	#endif
 	{
 		return false;
 	}
 
 	static const LockInfo_t oldValue = { 0, 0 };
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	// A truncated thread ID must never look like an unlocked writer field.
+	LockInfo_t newValue = { threadId ? threadId : 1U, 0 };
+	#else
 	LockInfo_t newValue = { threadId, 0 };
+	#endif
 	const bool bSuccess = AssignIf( newValue, oldValue );
 #if defined(_X360)
 	if ( bSuccess )
@@ -2139,6 +2172,15 @@ inline bool CThreadSpinRWLock::TryLockForWrite()
 
 inline bool CThreadSpinRWLock::TryLockForRead()
 {
+	#if defined(__ANDROID__) && defined(__aarch64__)
+	if (m_nWriters.LoadAcquire() != 0)
+		return false;
+	const LockInfo_t observed = LoadLockInfo();
+	if (observed.m_writerId != 0 || observed.m_nReaders < 0 || observed.m_nReaders == INT_MAX)
+		return false;
+	const LockInfo_t desired = {0, observed.m_nReaders + 1};
+	return AssignIf(desired, observed);
+	#else
 	if ( m_nWriters != 0 )
 	{
 		return false;
@@ -2160,6 +2202,7 @@ inline bool CThreadSpinRWLock::TryLockForRead()
 	}
 #endif
 	return bSuccess;
+	#endif
 }
 
 inline void CThreadSpinRWLock::LockForWrite()
