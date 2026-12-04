@@ -10,6 +10,7 @@
 #include "../../../../src/public/tier1/contextsort_nx.h"
 #include "../../../../src/public/particles/sheet_validate_nx.h"
 #include "../../../../src/public/particles/renderlist_core_nx.h"
+#include "../../../../src/public/particles/dictionary_lifecycle_nx.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -503,5 +504,26 @@ int main()
     assert(records[0].m_nIndex==1 && records[1].m_nIndex==3 &&
            records[2].m_nIndex==0 && records[3].m_nIndex==2);
     std::puts("particle render reference distance, alpha, radius and order PASS");
+    struct Definition {
+        int *destroyed;
+        bool live;
+        const Definition *FirstCollection() const { return live ? this : nullptr; }
+        ~Definition() { ++*destroyed; }
+    };
+    int destroyed = 0;
+    Definition *ids[] = {new Definition{&destroyed,false}, nullptr};
+    Definition *names[] = {nullptr, new Definition{&destroyed,true}, new Definition{&destroyed,false}};
+    auto idAt = [&](int i){ return ids[i]; };
+    auto nameAt = [&](int i){ return names[i]; };
+    using hidden_nx_particle_dictionary::HasLive;
+    assert(!HasLive(2,idAt));
+    assert(HasLive(3,nameAt));
+    assert(destroyed == 0);
+    names[1]->live = false;
+    assert(!HasLive(3,nameAt));
+    hidden_nx_particle_dictionary::Destroy(2,idAt);
+    hidden_nx_particle_dictionary::Destroy(3,nameAt);
+    assert(destroyed == 3);
+    std::puts("particle dictionary live collection guard and disjoint ownership PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

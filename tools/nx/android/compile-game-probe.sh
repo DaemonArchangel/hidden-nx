@@ -467,7 +467,7 @@ PY
     cat "$out/dmx-combined-references.txt"
   elif [[ "$side" == donor_particles_core ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/particles-definitions-demangled.txt"
-    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()' 'CSheet::CSheet(CUtlBuffer&)' 'CSheet::~CSheet()' 'CParticleCollection::GetRenderList(IMatRenderContext*, bool, int*, CParticleVisibilityData*)'; do
+    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()' 'CSheet::CSheet(CUtlBuffer&)' 'CSheet::~CSheet()' 'CParticleCollection::GetRenderList(IMatRenderContext*, bool, int*, CParticleVisibilityData*)' 'CParticleSystemMgr::RecreateDictionary()'; do
       grep -Fq "$name" "$out/particles-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/particles-combined.o" "$out/objects/"*.o

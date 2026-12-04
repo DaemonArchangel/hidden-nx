@@ -21,4 +21,45 @@ replace(
     b'\t\tpNewSheet = new CSheet( bufLoad );',
     b'\t\tpNewSheet = new CSheet( bufLoad );\n\t\tif ( !pNewSheet->m_pSamples[0] )\n\t\t{\n\t\t\tdelete pNewSheet;\n\t\t\tpNewSheet = NULL;\n\t\t}'
 )
+# The donor's name and ID maps own disjoint definitions. Release both.
+replace(
+    b'class CParticleSystemDictionary\n{',
+    b'#include "particles/dictionary_lifecycle_nx.h"\n\nclass CParticleSystemDictionary\n{'
+)
+replace(
+    b'\tint nCount = m_ParticleIdMap.Count();\n\tfor ( int i = 0; i < nCount; ++i )\n\t{\n\t\tdelete m_ParticleIdMap[i];\n\t}',
+    b'\thidden_nx_particle_dictionary::Destroy(Count(), [this](int i) { return GetParticleSystem(i); });\n\thidden_nx_particle_dictionary::Destroy(NameCount(), [this](int i) { return FindParticleSystem(static_cast<ParticleSystemHandle_t>(i)); });'
+)
+# Null name slots are possible during definition replacement.
+replace(
+    b'\t\tm_pParticleSystemDictionary->FindParticleSystem( h )->Uncache();',
+    b'\t\tif ( CParticleSystemDefinition *pDef = m_pParticleSystemDictionary->FindParticleSystem( h ) )\n\t\t\tpDef->Uncache();'
+)
+# LevelShutdown calls UncacheAllParticleSystems then RecreateDictionary.
+# Never delete a definition with live external collection ownership.
+replace(
+    b'void CParticleSystemMgr::UncacheAllParticleSystems()\n{',
+    b'''void CParticleSystemMgr::RecreateDictionary()
+{
+    if (!m_pParticleSystemDictionary)
+        return; // Init owns initial dictionary creation.
+    using hidden_nx_particle_dictionary::HasLive;
+    auto *old = m_pParticleSystemDictionary;
+    if (HasLive(old->Count(), [old](int i) { return old->GetParticleSystem(i); }) ||
+        HasLive(old->NameCount(), [old](int i) { return old->FindParticleSystem(static_cast<ParticleSystemHandle_t>(i)); }))
+    {
+        Warning("Particle dictionary reset deferred: live collections remain\\n");
+        return;
+    }
+    // Preserve registered operators and engine query ownership across maps.
+    auto *replacement = new CParticleSystemDictionary;
+    UncacheAllParticleSystems();
+    m_RenderCache.Purge();
+    m_pParticleSystemDictionary = replacement;
+    delete old;
+}
+
+void CParticleSystemMgr::UncacheAllParticleSystems()
+{'''
+)
 path.write_bytes(data)

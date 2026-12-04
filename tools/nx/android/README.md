@@ -203,3 +203,6 @@ d332524 four workflows green; all eight particle units and six registration defi
 
 
 4596d21 individual particle sheet and host validation jobs green. Add pinned particle_sort.cpp with scalar bounded ARM64 render-list reference, thread-private storage and four unsorted batch end-pointer fixes; preserve legacy reverse iteration contract. Host math/order checks; SIMD optimization and actual rendering validation pending. Candidate compile-only, no gate changes.
+
+
+25382b8 particle sort and numerical regression jobs passed. Adapt actual dictionary lifecycle: delete both disjoint owned definition maps, tolerate null name slots, implement RecreateDictionary with live-collection guard and replacement allocation, uncache and release render cache while retaining registered operators. Host ownership guard test and required definition check. Active collection reset is deferred, actual map transition/runtime ABI unverified. No game-link admission or gate changes yet.
