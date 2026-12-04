@@ -390,6 +390,37 @@ if side == "client":
     ])
 PY
 fi
+# Achievement stat delivery is a Steam-only asynchronous service. Keep
+# local state, existing eligibility checks and other achievement logic;
+# remove only the paired callback members, construction and definitions.
+if [[ "$side" == client || "$side" == server ]]; then
+  python3 - "$src" "$up/original" "$side" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:3])
+old_guard = b"#if !defined(NO_STEAM)"
+target_guard = old_guard + b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+for rel, anchors in (
+    ("game/shared/achievementmgr.h", ("#if !defined(NO_STEAM)\n\tSTEAM_CALLBACK( CAchievementMgr, Steam_OnUserStatsReceived, UserStatsReceived_t, m_CallbackUserStatsReceived );",)),
+    ("game/shared/achievementmgr.cpp", ("#if !defined(NO_STEAM)\n, m_CallbackUserStatsReceived( this, &CAchievementMgr::Steam_OnUserStatsReceived ),", "#if !defined(NO_STEAM)\n//-----------------------------------------------------------------------------\n// Purpose: called when stat download is complete")),
+):
+    path = root / rel
+    data = path.read_bytes()
+    nl = b"\r\n" if b"\r\n" in data else b"\n"
+    changed = data
+    for value in anchors:
+        anchor = value.encode("ascii").replace(b"\n", nl)
+        if changed.count(anchor) != 1:
+            raise SystemExit(f"{rel}: unexpected offline achievement callback anchor")
+        changed = changed.replace(anchor, anchor.replace(old_guard, target_guard, 1), 1)
+    saved = backup / rel
+    # The Cloud overlay may already have saved the pristine .cpp.
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, saved)
+    path.write_bytes(changed)
+    print(f"Applied offline achievement stat callback isolation: {rel}")
+PY
+fi
 # The offline Hidden client must not initialize or register logon callbacks
 # against the desktop Steam SDK. Scope to CClientSteamContext, not NO_STEAM
 # globally: other game/engine Steam consumers remain subject to ABI review.
@@ -639,6 +670,12 @@ for unit in $units; do
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
     if [[ "$unit" == game/shared/achievementmgr.cpp ]]; then
+      if grep -Eq "[[:space:]]SteamAPI_(RegisterCallback|UnregisterCallback)$" "$out/$name-undefined.txt"; then
+        echo "Unexpected Steam achievement callback import" >&2
+        failed=1
+      else
+        echo "Offline achievement callback import audit PASS: $side"
+      fi
       if grep -Eq "[[:space:]]SteamAPI_GetHSteamPipe$" "$out/$name-undefined.txt"; then
         echo "Unexpected Steam Cloud pipe import" >&2
         failed=1

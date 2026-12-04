@@ -275,3 +275,6 @@ a77a0cb five workflows green; 1203/1203 TUs, client/server strict 13/13. Offline
 
 
 3710d12 all five CI green, client/server strict 12/12. Offline Android ARM64 Hidden server skips Steam context initialization/activation stats while preserving zeroed context objects and shutdown lifecycle. Exact source preflight and server object import audit; expected server 6/client 12 strict. Online Steam integration excluded, engine-owned services unchanged, CI pending.
+
+
+996c8b9 all five CI green, client strict 12/server 6. Isolate achievement stat callback members, construction and definitions on offline Android ARM64 Hidden. Preserve existing login-based achievement eligibility and local file operations. Composed Cloud/callback preflight and exact import audit. Expected server 4/client 12, CI pending. No linker gate changes.

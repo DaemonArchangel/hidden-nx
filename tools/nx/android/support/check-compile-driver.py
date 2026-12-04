@@ -221,3 +221,36 @@ with tempfile.TemporaryDirectory() as directory:
     assert subprocess.run(command, input=server_steam[0], text=True, capture_output=True).returncode != 0
     assert (backup / rel).read_bytes() == original
 print("Offline server Steam activation, context ownership and level shutdown preservation PASS")
+
+# Apply the two real overlays in driver order, preserving the original
+# achievement manager backup across successive edits.
+callbacks = [code for cmd, code in blocks if "unexpected offline achievement callback anchor" in code]
+if len(callbacks) != 1:
+    raise SystemExit("offline achievement callback overlay missing or duplicated")
+for side in ("client", "server"):
+    with tempfile.TemporaryDirectory() as directory:
+        sdk = pathlib.Path(directory) / "src"
+        backup = pathlib.Path(directory) / "original"
+        rels = ("game/shared/achievementmgr.h", "game/shared/achievementmgr.cpp", "game/client/steamshare.cpp")
+        for rel in rels:
+            target = sdk / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((root / "src" / rel).read_bytes())
+        command = [sys.executable, "-", str(sdk), str(backup), side]
+        subprocess.run(command, input=optional[0], text=True, check=True)
+        before = [(sdk / rel).read_bytes() for rel in rels[:2]]
+        subprocess.run(command, input=callbacks[0], text=True, check=True)
+        guard = b"#if !defined(NO_STEAM) && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+        for index, (rel, count) in enumerate(zip(rels[:2], (1, 2))):
+            changed = (sdk / rel).read_bytes()
+            assert changed.count(guard) == before[index].count(guard) + count
+            assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+        header = (sdk / rels[0]).read_bytes()
+        source = (sdk / rels[1]).read_bytes()
+        assert b"bool LoggedIntoSteam()" in header
+        assert b"if ( IsPC() && !LoggedIntoSteam() )" in source
+        assert b"filesystem->WriteFile( szFilename, NULL, buf );" in source
+        assert subprocess.run(command, input=callbacks[0], text=True, capture_output=True).returncode != 0
+        for rel in rels[:2]:
+            assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+print("Offline achievement callbacks, local persistence, eligibility and composed backup PASS")
