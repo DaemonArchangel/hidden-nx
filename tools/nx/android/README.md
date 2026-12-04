@@ -182,3 +182,6 @@ Standalone report 47349602955 verified client raw 213/strict 75, server raw 163/
 
 
 116fed4 all five workflows green; memory-stack host bounds and Tier1/DMX ARM64 checks passed. Implement Android ARM64 complete GUID parse/format and CUtlBuffer binary/text serialization with Windows GUID memory order, custom UUIDv8-style best-effort clock/address namespace and atomic sequence (non-cryptographic, only guaranteed unique per generator). Host tests 16,000 generated IDs and known binary/text roundtrip. No new import expected, no DMX admission or gate changes yet. CI pending.
+
+
+6c3a352 all five workflows green; GUID 16,000 concurrent ID test and DMX/Tier1 compilation passed. Replace Android-only UtlSortVector global comparator context with bounded context-local heapsort via temporary byte-preserving header overlay; host differential tests across four threads. Admit pinned DMX archive to client grouped strict game link audit, no gate changes; server admission follows particle needs. Engine allocation/filesystem ownership and actual parsing remain unverified. CI pending.

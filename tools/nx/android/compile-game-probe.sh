@@ -17,7 +17,7 @@ cp "$ANDROID_NDK_HOME/source.properties" "$out/ndk-version.txt"
 up="$(mktemp -d)"
 header="$src/public/mathlib/ssemath.h"
 cp "$header" "$up/ssemath.original"
-for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/tier0/vprof.h public/saverestoretypes.h game/shared/hl2mp/weapon_physcannon.h; do
+for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/tier0/vprof.h public/tier1/UtlSortVector.h public/saverestoretypes.h game/shared/hl2mp/weapon_physcannon.h; do
   mkdir -p "$up/original/$(dirname "$rel")"
   cp "$src/$rel" "$up/original/$rel"
 done
@@ -63,6 +63,8 @@ git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
+python3 "$root/tools/nx/android/support/adapt-contextsort.py" "$src/public/tier1/UtlSortVector.h"
+sha256sum "$src/public/tier1/UtlSortVector.h" > "$out/contextsort-header-sha256.txt"
 if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
@@ -422,7 +424,7 @@ PY
     "$bin/ld.lld" -r --error-limit=0 -o "$up/dmx-combined.o" "$out/objects/"*.o
     "$bin/llvm-nm" --undefined-only --demangle "$up/dmx-combined.o" > "$out/dmx-combined-references.txt"
     "$bin/llvm-nm" --undefined-only "$up/dmx-combined.o" > "$out/dmx-combined-raw.txt"
-    echo "DMX real element lookup definitions present; compile candidate only"
+    echo "DMX real element lookup definitions present; admitted to client game link audit"
     cat "$out/dmx-combined-references.txt"
   fi
 fi

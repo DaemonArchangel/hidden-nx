@@ -7,6 +7,7 @@
 #include "../../../../src/tier0/spewcallback_core_nx.h"
 #include "../../../../src/public/tier1/memstack_bounds_nx.h"
 #include "../../../../src/tier1/uniqueid_core_nx.h"
+#include "../../../../src/public/tier1/contextsort_nx.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -405,5 +406,33 @@ int main()
         assert(memcmp(id, value.data(), 16) == 0);
     }
     std::puts("DMX GUID byte order, strict text roundtrip and 16000 concurrent IDs PASS");
+    struct SortLess
+    {
+        bool Less(int a, int b, void *ctx)
+        {
+            return *static_cast<bool *>(ctx) ? a > b : a < b;
+        }
+    };
+    std::vector<std::thread> sortThreads;
+    for (unsigned t = 0; t < 4; ++t)
+        sortThreads.emplace_back([t] {
+            bool descending = (t % 2) != 0;
+            SortLess less;
+            for (size_t n = 0; n < 512; ++n)
+            {
+                std::vector<int> values(n);
+                for (size_t i = 0; i < n; ++i)
+                    values[i] = int((i * 37 + n * 17 + t) % 101) - 50;
+                auto expected = values;
+                std::sort(expected.begin(), expected.end(), [&](int a, int b) {
+                    return less.Less(a, b, &descending);
+                });
+                hidden_nx_sort::Sort(values.data(), values.size(), less, &descending);
+                assert(values == expected);
+            }
+        });
+    for (auto &thread : sortThreads)
+        thread.join();
+    std::puts("context-local sort 2048 concurrent differential cases PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }
