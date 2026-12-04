@@ -266,3 +266,6 @@ b140ca7 baseline green, remaining push workflows pending at inspection. Extend m
 
 
 b676e13 all applicable workflows green; VCR server import isolation verified, client strict 16/server 13. Guard unused Xbox TF private particle pool teardown in Android ARM64 Hidden non-TF only; preserve actual shared pool simulation and other platforms. Real-source preflight and exact DestroyThreadPool import check. Target client strict 15/server 13, CI pending. Shared threadpool ABI remains outstanding; gates unchanged.
+
+
+d456574 all five workflows green, particle teardown import removed (client 15/server 13 strict). Isolate offline CClientSteamContext lifecycle using the existing NO_STEAM guard sites plus Android ARM64 HIDDEN condition in both header and source, and disable private logon update for target. Context remains disconnected; local delegate API preserved; no global NO_STEAM or fake API success. Preflight and per-object Steam import audit; other Steam consumers still require review. Expected client 13/server 13, CI pending.

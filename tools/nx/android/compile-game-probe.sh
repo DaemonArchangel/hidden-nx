@@ -348,6 +348,53 @@ patch("game/client/in_mouse.cpp", [
 ])
 PY
 fi
+# The offline Hidden client must not initialize or register logon callbacks
+# against the desktop Steam SDK. Scope to CClientSteamContext, not NO_STEAM
+# globally: other game/engine Steam consumers remain subject to ABI review.
+if [[ "$side" == client ]]; then
+  python3 - "$src" "$up/original" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+guard = b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+for rel, compact, spaced in (
+    ("game/client/clientsteamcontext.h", 1, 0),
+    ("game/client/clientsteamcontext.cpp", 2, 2),
+):
+    path = root / rel
+    data = path.read_bytes()
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    def lines(value):
+        return value.encode("ascii").replace(b"\n", newline)
+    changed = data
+    if guard in data:
+        raise SystemExit("offline Steam context overlay already applied")
+    for anchor, expected in ((b"#if !defined(NO_STEAM)", compact),
+                             (b"#if !defined( NO_STEAM )", spaced)):
+        if changed.count(anchor) != expected:
+            raise SystemExit(f"{rel}: unexpected offline Steam context guard")
+        changed = changed.replace(anchor, anchor + guard)
+    if rel.endswith(".cpp"):
+        # Keep a well-defined disconnected identity and retain delegate API.
+        old = lines("\tm_nAppID = 0;")
+        if changed.count(old) != 1:
+            raise SystemExit("unexpected Steam context identity initializer")
+        changed = changed.replace(old, old + lines("\n\tm_nUniverse = k_EUniverseInvalid;"))
+        # UpdateLoggedOnState is private; no Steam calls in offline builds,
+        # including any future internal caller of the method.
+        old = lines("void CClientSteamContext::UpdateLoggedOnState()\n{")
+        end = lines("}\n\n#if !defined(NO_STEAM)") + guard
+        if changed.count(old) != 1 or changed.count(end) != 1:
+            raise SystemExit("unexpected Steam context update anchor")
+        changed = changed.replace(old, old + lines("\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"))
+        changed = changed.replace(end, lines("#else\n\tm_bLoggedOn = false;\n#endif\n") + end)
+    saved = backup / rel
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, saved)
+    path.write_bytes(changed)
+    print(f"Applied offline client Steam context: {rel}")
+PY
+fi
 # The only private particle pool creation is TF_CLIENT_DLL/IsX360.
 # Hidden-NX retains the shared parallel processor; it never owns those pools.
 if [[ "$side" == client ]]; then
@@ -521,6 +568,14 @@ for unit in $units; do
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
+    if [[ "$side" == client && "$unit" == game/client/clientsteamcontext.cpp ]]; then
+      if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
+        echo "Unexpected online Steam context import" >&2
+        failed=1
+      else
+        echo "Offline client Steam context import audit PASS"
+      fi
+    fi
     if [[ "$side" == client && "$unit" == game/client/particlemgr.cpp ]]; then
       if grep -Eq "[[:space:]]DestroyThreadPool$" "$out/$name-undefined.txt"; then
         echo "Unexpected private particle pool teardown import" >&2

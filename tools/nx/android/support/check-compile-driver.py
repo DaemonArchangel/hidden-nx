@@ -128,3 +128,32 @@ with tempfile.TemporaryDirectory() as directory:
     assert subprocess.run(command, input=particle[0], text=True, capture_output=True).returncode != 0
     assert (backup / rel).read_bytes() == original
 print("Private particle pool ownership, teardown guard and shared parallel processing PASS")
+
+# Run the same offline context patch against both real source files.
+steam = [code for cmd, code in blocks if "unexpected offline Steam context guard" in code]
+if len(steam) != 1:
+    raise SystemExit("offline Steam context overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    rels = ("game/client/clientsteamcontext.h", "game/client/clientsteamcontext.cpp")
+    for rel in rels:
+        target = sdk / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((root / "src" / rel).read_bytes())
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=steam[0], text=True, check=True)
+    for rel, count in zip(rels, (1, 4)):
+        changed = (sdk / rel).read_bytes()
+        assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+        assert changed.count(b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))") == count
+    source = (sdk / rels[1]).read_bytes()
+    assert b"m_nUniverse = k_EUniverseInvalid;" in source
+    assert b"#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))" in source
+    assert b"m_bLoggedOn = false;" in source
+    assert b"CClientSteamContext::InstallCallback" in source
+    assert b"CClientSteamContext::RemoveCallback" in source
+    assert subprocess.run(command, input=steam[0], text=True, capture_output=True).returncode != 0
+    for rel in rels:
+        assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+print("Offline Steam context consistent guards, identity, delegates and backup PASS")
