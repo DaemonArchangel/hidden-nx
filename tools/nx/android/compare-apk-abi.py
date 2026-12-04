@@ -9,6 +9,11 @@ import zipfile
 from collections import defaultdict
 
 SIDES = {"client": "libclient.so", "server": "libserver.so"}
+SHARED_SERVICES = (
+    "g_pMemAlloc", "CommandLine_Tier0", "KeyValuesSystem",
+    "g_pThreadPool", "DestroyThreadPool", "g_pVCR",
+    "g_ClockSpeed", "g_VProfCurrentProfile", "g_pParticleSystemMgr",
+)
 
 def nm_names(text):
     result = {}
@@ -53,9 +58,12 @@ def verify_reference(engine, game, manifest, reference):
         m = css.get(name)
         if not m or m["sha256"] != expected["sha256"] or "CreateInterface" not in m["exports"]:
             raise ValueError(f"reference game module mismatch: {name}")
+        for key in ("imports", "exports"):
+            if key in expected and len(m[key]) != expected[key]:
+                raise ValueError(f"reference {key} count mismatch: {name}")
     installed = {**base, **{n: css[n] for n in SIDES.values()}}
     modules = manifest["modules"]
-    if len(set(modules)) != reference["expected_loaded_modules"] or any(n not in installed for n in modules):
+    if len(modules) != reference["expected_loaded_modules"] or len(set(modules)) != len(modules) or any(n not in installed for n in modules):
         raise ValueError("missing or changed wrapper module set")
     allowed = set(reference["relocation_types"])
     for name in modules:
@@ -65,6 +73,52 @@ def verify_reference(engine, game, manifest, reference):
         if any("ANDROID" in t or "RELR" in t for t in module["dynamic_tags"]):
             raise ValueError(f"unexpected packed relocations: {name}")
     return {"status": "reference_fingerprints_and_layout_match", "loaded_modules": len(modules)}
+
+def audit_shared_services(installed, manifest, unresolved, visible):
+    """Flag ownership risks without treating pre-link definitions as exports."""
+    modules = manifest["modules"]
+    host = set(manifest["host_imports"])
+    side_by_module = {name: side for side, name in SIDES.items()}
+    known = visible is not None and all(visible.get(s) is not None for s in SIDES)
+    rows = []
+    for symbol in SHARED_SERVICES:
+        external = [name for name in modules if name not in side_by_module
+                    and name in installed and symbol in installed[name]["exports"]]
+        original = [name for name in modules if name in installed
+                    and symbol in installed[name]["exports"]]
+        candidate = [name for name in modules if name in side_by_module and
+                     visible is not None and visible.get(side_by_module[name]) is not None
+                     and symbol in visible[side_by_module[name]]]
+        imports = [s for s in SIDES if symbol in unresolved.get(s, {})]
+        external_consumers = [name for name in modules if name not in side_by_module
+                              and name in installed and symbol in installed[name].get("imports", [])]
+        order = [name for name in modules if name in external or name in candidate]
+        # Host first, then load order excluding importer. Local linked
+        # references can bypass lookup entirely.
+        provisional = {}
+        for side in imports:
+            choices = [name for name in order if name != SIDES[side]]
+            provisional[side] = ("wrapper_host_table" if symbol in host else
+                                 choices[0] if choices else None)
+        risks = []
+        if candidate and (external or symbol in host or len(candidate) > 1):
+            risks.append("possible_split_ownership")
+        if len(external) > 1:
+            risks.append("multiple_external_providers")
+        if not known:
+            risks.append("candidate_visibility_incomplete")
+        if known and not order and symbol not in host and (imports or external_consumers):
+            risks.append("no_exact_provider_in_inventory")
+        if any(name not in order for name in original if name in side_by_module):
+            risks.append("original_game_provider_not_retained" if known else "original_game_provider_needs_review")
+        rows.append({"symbol": symbol, "host_table": symbol in host,
+                     "original_providers": original, "external_providers": external,
+                     "candidate_visible_definitions": candidate,
+                     "candidate_visibility_complete": known,
+                     "candidate_importers": imports, "external_importers": external_consumers,
+                     "provisional_lookup_for_candidate_imports": provisional,
+                     "review_flags": risks})
+    return rows
 
 def compare(engine, game, unresolved, manifest, visible=None):
     # Mirror documented APK overlay order; baseline CS:S game modules are
@@ -143,6 +197,7 @@ def compare(engine, game, unresolved, manifest, visible=None):
         "missing_wrapper_modules": [n for n in manifest["modules"] if n not in installed],
         "candidate_import_audit": report,
         "reverse_import_audit": {"counts": dict(sorted(reverse_counts.items())), "symbols": reverse},
+        "shared_service_ownership_audit": audit_shared_services(installed, manifest, unresolved, visible),
         "limitations": [
             "Pre-final-link names include compiler/runtime imports that may be resolved by NDK libraries.",
             "Baseline client/server are excluded as providers; cross-candidate imports not evaluated.",
@@ -150,6 +205,7 @@ def compare(engine, game, unresolved, manifest, visible=None):
             "Versioned export aliases are not counted as resolved.",
             "Export name matches do not prove ABI, allocator, interface layout or relocation compatibility.",
             "Wrapper host table presence does not establish correct behavior or successful linking.",
+            "Shared-service lookup is provisional: host first, then pinned module load order excluding importer. Local definitions may bind directly; candidate visibility is pre-link only. Versioned names and actual ABI ownership require separate review.",
             "Reverse audit covers exact-name baseline game exports used by unchanged loaded modules without another exact provider; pre-link visible definitions are not final exports.",
         ],
     }
@@ -174,6 +230,9 @@ def main():
         print(side, json.dumps(row["counts"], sort_keys=True))
     print("Reverse imports:", json.dumps(result["reverse_import_audit"]["counts"], sort_keys=True))
     print("Missing wrapper modules:", result["missing_wrapper_modules"])
+    for row in result["shared_service_ownership_audit"]:
+        print("Shared service:", row["symbol"], "external:", row["external_providers"],
+              "candidate:", row["candidate_visible_definitions"], "review:", row["review_flags"])
 
 if __name__ == "__main__":
     main()

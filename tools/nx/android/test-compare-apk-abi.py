@@ -48,6 +48,58 @@ class TestABI(unittest.TestCase):
         game["sha256"] = "wrong"
         with self.assertRaises(ValueError):
             audit.verify_reference(engine, game, manifest, ref)
+    def test_shared_ownership_order_and_collision(self):
+        def mod(name, exports, imports=()):
+            return {"name": name, "exports": exports, "imports": list(imports), "sha256": name}
+        engine = {"sha256": "e", "libraries": [
+            mod("libtier0.so", ["g_pMemAlloc", "CommandLine_Tier0"]),
+            mod("libengine.so", ["g_pMemAlloc"], ["KeyValuesSystem"]),
+        ]}
+        game = {"sha256": "g", "libraries": [
+            mod("libclient.so", ["KeyValuesSystem"]), mod("libserver.so", []),
+        ]}
+        manifest = {"revision": "test", "modules": ["libtier0.so", "libengine.so", "libclient.so", "libserver.so"],
+                    "host_imports": ["CommandLine_Tier0"]}
+        unresolved = {"client": {"CommandLine_Tier0": "U", "g_pThreadPool": "U"},
+                      "server": {"g_pMemAlloc": "U"}}
+        def rows(visible):
+            return {r["symbol"]: r for r in audit.compare(engine, game, unresolved, manifest, visible)["shared_service_ownership_audit"]}
+        result = rows({"client": {"g_pMemAlloc"}, "server": set()})
+        allocator = result["g_pMemAlloc"]
+        self.assertEqual(allocator["external_providers"], ["libtier0.so", "libengine.so"])
+        self.assertEqual(allocator["provisional_lookup_for_candidate_imports"], {"server": "libtier0.so"})
+        self.assertIn("possible_split_ownership", allocator["review_flags"])
+        self.assertIn("multiple_external_providers", allocator["review_flags"])
+        self.assertEqual(result["CommandLine_Tier0"]["provisional_lookup_for_candidate_imports"], {"client": "wrapper_host_table"})
+        self.assertIn("no_exact_provider_in_inventory", result["g_pThreadPool"]["review_flags"])
+        self.assertIn("original_game_provider_not_retained", result["KeyValuesSystem"]["review_flags"])
+        self.assertEqual(result["KeyValuesSystem"]["external_importers"], ["libengine.so"])
+        partial = rows({"client": set(), "server": None})
+        self.assertIn("candidate_visibility_incomplete", partial["g_pThreadPool"]["review_flags"])
+        self.assertNotIn("no_exact_provider_in_inventory", partial["g_pThreadPool"]["review_flags"])
+        self.assertIn("original_game_provider_needs_review", partial["KeyValuesSystem"]["review_flags"])
+        self.assertEqual(rows({"client": set(), "server": {"g_pThreadPool"}})["g_pThreadPool"]["provisional_lookup_for_candidate_imports"], {"client": "libserver.so"})
+
+    def test_reference_rejects_duplicate_load_order_and_counts(self):
+        def mod(name):
+            return {"name": name, "sha256": name, "imports": [], "exports": ["CreateInterface"],
+                    "relocation_types": [], "dynamic_tags": []}
+        engine = {"sha256": "e", "libraries": [mod("libengine.so")]}
+        game = {"sha256": "g", "libraries": [mod(n) for n in audit.SIDES.values()]}
+        manifest = {"revision": "test", "modules": ["libengine.so", *audit.SIDES.values()]}
+        ref = {"wrapper_revision": "test", "engine": {"sha256": "e", "arm64_modules": 1},
+               "game": {"sha256": "g", "arm64_modules": 2}, "replacement_modules": {
+                   n: {"sha256": n, "imports": 0, "exports": 1} for n in audit.SIDES.values()},
+               "expected_loaded_modules": 3, "relocation_types": []}
+        audit.verify_reference(engine, game, manifest, ref)
+        manifest["modules"].append("libengine.so")
+        with self.assertRaises(ValueError):
+            audit.verify_reference(engine, game, manifest, ref)
+        manifest["modules"].pop()
+        game["libraries"][0]["imports"].append("unexpected")
+        with self.assertRaises(ValueError):
+            audit.verify_reference(engine, game, manifest, ref)
+
     def test_bad_nm(self):
         with self.assertRaises(ValueError):
             audit.nm_names(" T defined\n")
