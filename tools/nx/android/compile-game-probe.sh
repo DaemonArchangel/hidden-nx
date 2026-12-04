@@ -359,7 +359,7 @@ for rel, old, new, expected in (
     ("game/server/ai_basenpc.cpp", b" && VCRGetMode() == VCR_Disabled", b" /* Hidden-NX: offline, no VCR replay */", 2),
     ("game/server/physics_main.cpp", b"if ( VCRGetMode() != VCR_Disabled )\n\t\tthinkLimit = 0;", b"// Hidden-NX offline: preserve the configured physics think limit.", 1),
     ("game/server/vscript_server.cpp",
-     b"\ttm timeValue;\n\tVCRHook_LocalTime( &timeValue );",
+     b"\ttm timeValue;\n\tVCRHook_LocalTime( &timeValue ); \t// Calls time and gives you localtime's result.",
      b"\ttm timeValue = {};\n\tconst time_t now = time( NULL );\n\tif ( now == time_t(-1) || !Plat_localtime( &now, &timeValue ) )\n\t\treturn; // No valid calendar value; leave the script table untouched.\n\t// Hidden-NX offline calendar (no VCR replay).",
      1),
 ):
@@ -495,128 +495,7 @@ for unit in $units; do
     if [[ "$side" == server ]]; then
       case "$unit" in
         game/server/ai_basenpc.cpp|game/server/physics_main.cpp|game/server/vscript_server.cpp)
-          if grep -E '[[:space:]]g_pVCR -E '[[:space:]]__aarch64_' "$out/$name-undefined.txt"; then
-        echo "Unexpected outlined atomic dependency in ARM64 object IDs" >&2
-        failed=1
-      else
-        echo "ARM64 object ID atomic import audit PASS"
-      fi
-    fi
-  else
-    printf '%s\tFAIL\n' "$unit" >> "$out/summary.tsv"
-    echo "First compiler diagnostics for $unit:"
-    grep -m 15 -E 'error:|fatal error:' "$out/$name.log" || true
-    if [[ "$coverage" == probe ]]; then tail -n 20 "$out/$name.log"; fi
-    failed=1
-  fi
-done
-cat "$out/summary.tsv"
-if [[ "$coverage" == support && "$failed" == 0 ]]; then
-  "$bin/llvm-ar" rcs "$out/lib$side.a" "$out"/objects/*.o
-  "$bin/llvm-ar" t "$out/lib$side.a" > "$out/archive-members.txt"
-  "$bin/llvm-nm" --defined-only --extern-only "$out/lib$side.a" > "$out/archive-definitions.txt"
-  "$bin/llvm-nm" --undefined-only "$out/lib$side.a" > "$out/archive-references.txt"
-  test "$(wc -l < "$out/archive-members.txt")" = "$(wc -l < "$out/support-source-list.txt")"
-  if [[ "$side" == platformclock_nx ]]; then
-    for name in GetCPUFrequencyResults SetCPUMonitoringInterval; do
-      grep -Eq "[[:space:]]T[[:space:]]+$name$" "$out/archive-definitions.txt"
-    done
-    echo "CPU monitoring unavailable-result ABI providers present"
-  fi
-  if [[ "$side" == donor_vprof ]]; then
-    # Fail if profiling was inadvertently compiled out. Audit exact imports
-    # before the game link; do not rely on Android's shared libc++ for this path.
-    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vprof-definitions-demangled.txt"
-    "$bin/llvm-nm" --undefined-only --demangle "$out/lib$side.a" > "$out/vprof-references-demangled.txt"
-    for name in 'g_VProfCurrentProfile' 'CVProfNode::EnterScope()' 'CVProfNode::ExitScope()' 'CVProfNode::GetSubNode(char const*, int, char const*, int)' 'CVProfile::OutputReport(int, char const*, int)' 'CVProfile::FindOrCreateCounter(char const*, CounterGroup_t)'; do
-      grep -Fq "$name" "$out/vprof-definitions-demangled.txt"
-    done
-    "$bin/ld.lld" -r --error-limit=0 -o "$up/vprof-combined.o" "$out/objects/"*.o
-    "$bin/llvm-nm" --undefined-only --demangle "$up/vprof-combined.o" > "$out/vprof-combined-references.txt"
-    if grep -E 'CL2Cache::|[[:space:]]vtune$|__libcpp_verbose_abort' "$out/vprof-combined-references.txt"; then
-      echo "VProf platform provider resolution failed" >&2
-      exit 1
-    fi
-    "$bin/llvm-nm" --undefined-only "$up/vprof-combined.o" > "$out/vprof-combined-raw.txt"
-    python3 - "$out/vprof-combined-raw.txt" <<'PY'
-import pathlib, sys
-# Exact references observed in 144988265146, minus the locally resolved
-# fatal handler and plus the already reviewed vsnprintf used to log it.
-expected = set("Msg ThreadGetCurrentId _ZdaPv _ZdlPv _Znam _Znwm __cxa_atexit __dso_handle abort clock_gettime g_ClockSpeedMillisecondsMultiplier memcpy memmove strcasecmp strcmp strcpy strlen vsnprintf".split())
-actual = {line.split()[-1] for line in pathlib.Path(sys.argv[1]).read_text().splitlines() if line.strip()}
-unexpected = actual - expected
-if unexpected:
-    raise SystemExit(f"Unexpected VProf imports: {sorted(unexpected)}")
-print("VProf exact combined import audit PASS")
-PY
-    echo "VProf real profiling definitions and platform providers present; admitted to game link audit"
-    cat "$out/vprof-combined-references.txt"
-  elif [[ "$side" == donor_vtf ]]; then
-    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vtf-definitions-demangled.txt"
-    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)' 'ImageLoader::ConvertImageFormat(' 'ImageLoader::RotateImage180(' 'ImageLoader::RotateImageLeft(' 'ImageLoader::FlipImageVertically(' 'ImageLoader::FlipImageHorizontally(' 'ImageLoader::NormalizeNormalMapRGBA8888(' 'FloatBitMap_t::CompressTo8Bits(float)' 'FloatBitMap_t::FloatBitMap_t(int, int)' 'FloatBitMap_t::~FloatBitMap_t()' 'TGALoader::GetInfo(char const*' 'TGALoader::Load(unsigned char*, char const*' 'TGAWriter::WriteToBuffer('; do
-      grep -Fq "$name" "$out/vtf-definitions-demangled.txt"
-    done
-    "$bin/ld.lld" -r --error-limit=0 -o "$up/vtf-combined.o" "$out/objects/"*.o
-    "$bin/llvm-nm" --undefined-only --demangle "$up/vtf-combined.o" > "$out/vtf-combined-references.txt"
-    "$bin/llvm-nm" --undefined-only "$up/vtf-combined.o" > "$out/vtf-combined-raw.txt"
-    if grep -F 'ImageLoader::ResampleRGBA32323232F(' "$out/vtf-combined-references.txt"; then
-      echo "Unresolved float RGBA resampling provider" >&2
-      exit 1
-    fi
-    if grep -E 'ImageLoader::(ConvertImageFormat|RotateImage180|RotateImageLeft|FlipImageVertically|FlipImageHorizontally|NormalizeNormalMapRGBA8888)\(|FloatBitMap_t::(CompressTo8Bits|~FloatBitMap_t)\(|TGALoader::(GetInfo|Load)\(|std::nothrow' "$out/vtf-combined-references.txt"; then
-      echo "Unresolved bitmap provider or unsupported nothrow import" >&2
-      exit 1
-    fi
-    if grep -E '[[:space:]](exit|_exit)$' "$out/vtf-combined-raw.txt"; then
-      echo "Unexpected process termination import in runtime texture archive" >&2
-      exit 1
-    fi
-    echo "VTF and bitmap conversion providers present; admitted to client link audit"
-    cat "$out/vtf-combined-references.txt"
-  elif [[ "$side" == donor_dmx ]]; then
-    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/dmx-definitions-demangled.txt"
-    for name in 'CDmxElement::GetAttribute(char const*) const' 'CDmxElement::HasAttribute(char const*) const'; do
-      grep -Fq "$name" "$out/dmx-definitions-demangled.txt"
-    done
-    "$bin/ld.lld" -r --error-limit=0 -o "$up/dmx-combined.o" "$out/objects/"*.o
-    "$bin/llvm-nm" --undefined-only --demangle "$up/dmx-combined.o" > "$out/dmx-combined-references.txt"
-    "$bin/llvm-nm" --undefined-only "$up/dmx-combined.o" > "$out/dmx-combined-raw.txt"
-    echo "DMX real element lookup definitions present; admitted to client game link audit"
-    cat "$out/dmx-combined-references.txt"
-  elif [[ "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
-    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/particles-definitions-demangled.txt"
-    for name in 'g_pParticleSystemMgr' 's_pRandomFloats' 'CParticleCollection::Simulate(float, bool)' 'CParticleSystemMgr::Init(IParticleSystemQuery*)' 'CParticleSystemMgr::AddBuiltinSimulationOperators()' 'CParticleSystemMgr::AddBuiltinRenderingOperators()' 'AddBuiltInParticleEmitters()' 'AddBuiltInParticleForceGenerators()' 'AddBuiltInParticleConstraints()' 'AddBuiltInParticleInitializers()' 'AddBuiltInParticleOperators()' 'AddBuiltInParticleRenderers()' 'CSheet::CSheet(CUtlBuffer&)' 'CSheet::~CSheet()' 'CParticleCollection::GetRenderList(IMatRenderContext*, bool, int*, CParticleVisibilityData*)' 'CParticleSystemMgr::RecreateDictionary()'; do
-      grep -Fq "$name" "$out/particles-definitions-demangled.txt"
-    done
-    "$bin/ld.lld" -r --error-limit=0 -o "$up/particles-combined.o" "$out/objects/"*.o
-    "$bin/llvm-nm" --undefined-only --demangle "$up/particles-combined.o" > "$out/particles-combined-references.txt"
-    "$bin/llvm-nm" --undefined-only "$up/particles-combined.o" > "$out/particles-combined-raw.txt"
-    if grep -E '[[:space:]]AddBuiltInParticle(Emitters|ForceGenerators|Constraints|Initializers|Operators|Renderers)\(\)' "$out/particles-combined-references.txt"; then
-      echo "Unresolved built-in particle registration" >&2
-      exit 1
-    fi
-    if grep -E '[[:space:]]CSheet::(CSheet|~CSheet)\(' "$out/particles-combined-references.txt"; then
-      echo "Unresolved particle sheet provider" >&2
-      exit 1
-    fi
-    if grep -F 'CParticleCollection::GetRenderList(' "$out/particles-combined-references.txt"; then
-      echo "Unresolved particle render list" >&2
-      exit 1
-    fi
-    if grep -E '[[:space:]]pthread_once$' "$out/particles-combined-raw.txt"; then
-      echo "Unexpected particle render list once dependency" >&2
-      exit 1
-    fi
-    if [[ "$side" == donor_particles_server ]]; then
-      echo "Dedicated-server particle and DMX providers admitted to server game link audit"
-    else
-      echo "Particle core, six builtin families, sheet, render list and dictionary providers present; admitted to client game link audit"
-    fi
-    cat "$out/particles-combined-references.txt"
-  fi
-fi
-exit "$failed"
- "$out/$name-undefined.txt"; then
+          if grep -Eq "[[:space:]]g_pVCR$" "$out/$name-undefined.txt"; then
             echo "Unexpected VCR global dependency in $unit" >&2
             failed=1
           else

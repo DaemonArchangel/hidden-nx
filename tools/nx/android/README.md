@@ -260,3 +260,6 @@ b140ca7 baseline green, remaining push workflows pending at inspection. Extend m
 
 
 1262b25 all applicable CI green; CPU-frequency ABI regression and archive definitions PASS, client strict 16/server 14. Offline server overlay removes VCR mode checks only from NPC and physics timing and replaces VScript VCR localtime call with actual time and Plat_localtime conversion (leave script table unchanged on failure). Preserve configured normal think limits, desktop paths and other SDK sources. VCR recording/playback explicitly out of scope. Require no g_pVCR import from all three reviewed objects; expected server strict 13, not verified. No linker gate changes.
+
+
+20f3155 compile driver shell syntax regression caused four downstream CI failures before compilation. Rebuild from green 1262b25 with only literal VCR overlay/audit insertions; verify reversible insertion and real-source offline overlay in preflight. No gate changes. CPU/server counts unchanged until corrected CI completes.

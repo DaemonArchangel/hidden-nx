@@ -64,3 +64,40 @@ with tempfile.TemporaryDirectory() as directory:
     if subprocess.run(command, capture_output=True).returncode == 0:
         raise SystemExit("VProf summary patch silently reapplied")
 print(f"Compile driver: {len(blocks)} Python blocks parsed; VProf overlay, monotonic fast timer and report patch PASS")
+
+# Run the offline VCR overlay against disposable copies of the actual server
+# sources. Validate source restoration data and exact behavior before NDK work.
+offline = [code for cmd, code in blocks if "unexpected offline VCR anchor" in code]
+if len(offline) != 1:
+    raise SystemExit("offline VCR overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    files = ("game/server/ai_basenpc.cpp", "game/server/physics_main.cpp",
+             "game/server/vscript_server.cpp")
+    for rel in files:
+        target = sdk / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((root / "src" / rel).read_bytes())
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=offline[0], text=True, check=True)
+    for rel in files:
+        changed = (sdk / rel).read_bytes()
+        original = (root / "src" / rel).read_bytes()
+        assert (backup / rel).read_bytes() == original
+        assert changed != original
+        assert b"VCRGetMode()" not in changed and b"VCRHook_LocalTime(" not in changed
+    npc = (sdk / files[0]).read_bytes()
+    assert b"bUseThinkLimits /* Hidden-NX:" in npc
+    assert b"g_StartTimeCurThink != 0.0 /* Hidden-NX:" in npc
+    physics = (sdk / files[1]).read_bytes()
+    assert b"float thinkLimit = think_limit.GetFloat();" in physics
+    calendar = (sdk / files[2]).read_bytes()
+    assert b"const time_t now = time( NULL );" in calendar
+    assert b"!Plat_localtime( &now, &timeValue )" in calendar
+    assert b"leave the script table untouched" in calendar
+    again = subprocess.run(command, input=offline[0], text=True, capture_output=True)
+    assert again.returncode != 0
+    for rel in files:
+        assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+print("Offline VCR overlay, exact anchors, backup integrity and reapplication rejection PASS")
