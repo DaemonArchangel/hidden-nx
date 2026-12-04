@@ -12,7 +12,9 @@
 
 # Hidden: Rebuild
 
-> **Hidden-NX porting fork:** native Nintendo Switch development targets the separate [Mellifera Engine](https://github.com/DaemonArchangel/mellifera-engine) project. The desktop instructions below describe the original Hidden: Rebuild baseline; a playable Switch release is not yet available.
+> **Hidden-NX — primary Switch development:** the `nx-android-compat` branch is the active port, adopting the CS:S NX Android Source compatibility wrapper with selected HL2-NX improvements on Horizon OS. The independent Mellifera Engine approach is shelved; its history is retained separately. The 1.0 target is offline bot matches and 60 FPS gameplay on original Switch hardware, with automatic loading-time CPU boosting rather than mandatory manual overclocking. The desktop instructions below describe the original Hidden: Rebuild baseline; a playable Switch release is not yet available.
+>
+> Switch development status and build instructions: [Android compatibility handoff](tools/nx/android/README.md) · [Development history](DEVELOPMENT.md). Green development CI does not imply a successful final shared link or a runnable Switch build.
 
 [Hidden: Source](http://www.hidden-source.com) (Calibre Studios, Beta 4b), rebuilt on the
 current Source SDK 2013 Multiplayer with the original mod's content: the same game, on a maintained
