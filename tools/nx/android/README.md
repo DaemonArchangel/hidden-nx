@@ -281,3 +281,6 @@ a77a0cb five workflows green; 1203/1203 TUs, client/server strict 13/13. Offline
 
 
 ce093c4 coverage green, server strict 4 (no Steam), client 12. Offline Android ARM64 HTML browser unavailable; guard callbacks and creation across all local compile lanes, plaintext MOTD fallback retained, no queued URL requests. Exact real-source preflight and support object import audit. Expected client 8/server 4, external UI ABI and runtime still unverified. CI pending.
+
+
+d0ef1c0 browser preflight and object import audit PASS; latest coverage/report initially pending. Offline target excludes Steam invite delivery (fail closed, original local parser retained) and Steam avatar callbacks/queries (default image path retained). Exact real-source tests and symbol audit. Expected client strict 6/server 4 after both changes, CI pending.

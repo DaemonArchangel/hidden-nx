@@ -282,3 +282,29 @@ with tempfile.TemporaryDirectory() as directory:
         assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
     assert subprocess.run(command, input=html[0], text=True, capture_output=True).returncode != 0
 print("Offline HTML browser callback declarations, unavailable state and plaintext MOTD PASS")
+
+# The client callback overlay must keep both local UI and secure parsing.
+client_callbacks = [code for cmd, code in blocks if "unexpected offline client callback anchor" in code]
+if len(client_callbacks) != 1:
+    raise SystemExit("offline client callback overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    rels = ("game/shared/secure_command_line.h", "game/shared/secure_command_line.cpp", "game/client/vgui_avatarimage.h", "game/client/vgui_avatarimage.cpp")
+    for rel in rels:
+        target = sdk / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((root / "src" / rel).read_bytes())
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=client_callbacks[0], text=True, check=True)
+    contents = [(sdk / rel).read_bytes().replace(b"\r\n", b"\n") for rel in rels]
+    guard = b"#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+    assert [item.count(guard) for item in contents] == [1, 2, 1, 6]
+    assert contents[1].count(b"// No Steam-sourced launch commands are accepted in the offline target.") == 2
+    assert b"BHelperCheckSafeUserCmdString" in contents[1]
+    assert b"\tClearAvatarSteamID();\n\treturn false;" in contents[3]
+    assert b"m_pDefaultImage" in contents[3]
+    for rel in rels:
+        assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+    assert subprocess.run(command, input=client_callbacks[0], text=True, capture_output=True).returncode != 0
+print("Offline client avatar fallback, launch rejection and source backup PASS")

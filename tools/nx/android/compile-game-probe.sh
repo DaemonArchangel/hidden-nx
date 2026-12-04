@@ -421,6 +421,52 @@ for rel, anchors in (
     print(f"Applied offline achievement stat callback isolation: {rel}")
 PY
 fi
+# Steam invite callbacks are untrusted online inputs; fail closed offline.
+# Avatar controls retain their default image path without Steam callbacks.
+if [[ "$side" == client ]]; then
+  python3 - "$src" "$up/original" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+for rel, edits in (
+    ("game/shared/secure_command_line.h", (
+        ("\tSTEAM_CALLBACK( CSecureLaunchSystem, OnNewUrlLaunchParameters, NewUrlLaunchParameters_t );\n\tSTEAM_CALLBACK( CSecureLaunchSystem, OnGameRichPresenceJoinRequested, GameRichPresenceJoinRequested_t );", "#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tSTEAM_CALLBACK( CSecureLaunchSystem, OnNewUrlLaunchParameters, NewUrlLaunchParameters_t );\n\tSTEAM_CALLBACK( CSecureLaunchSystem, OnGameRichPresenceJoinRequested, GameRichPresenceJoinRequested_t );\n#else\n\tvoid OnNewUrlLaunchParameters( NewUrlLaunchParameters_t * );\n\tvoid OnGameRichPresenceJoinRequested( GameRichPresenceJoinRequested_t *pCallback );\n#endif"),
+    )),
+    ("game/shared/secure_command_line.cpp", (
+        ("void CSecureLaunchSystem::OnNewUrlLaunchParameters( NewUrlLaunchParameters_t * )\n{\n\tint nBytes = steamapicontext->SteamApps()->GetLaunchCommandLine( nullptr, 0 );\n\tCUtlString strBuffer;\n\tstrBuffer.SetLength( nBytes );\n\n\tint nBytesWritten = steamapicontext->SteamApps()->GetLaunchCommandLine( strBuffer.GetForModify(), nBytes );\n\tAssert( nBytes == nBytesWritten );\n\t\n\tCSteamID steamIDUnknown( ~0u, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );\n\t( *m_pfnUnsafeCmdLineProcessor )( strBuffer.Get(), nBytesWritten, steamIDUnknown );\n}", "void CSecureLaunchSystem::OnNewUrlLaunchParameters( NewUrlLaunchParameters_t * )\n{\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tint nBytes = steamapicontext->SteamApps()->GetLaunchCommandLine( nullptr, 0 );\n\tCUtlString strBuffer;\n\tstrBuffer.SetLength( nBytes );\n\n\tint nBytesWritten = steamapicontext->SteamApps()->GetLaunchCommandLine( strBuffer.GetForModify(), nBytes );\n\tAssert( nBytes == nBytesWritten );\n\t\n\tCSteamID steamIDUnknown( ~0u, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );\n\t( *m_pfnUnsafeCmdLineProcessor )( strBuffer.Get(), nBytesWritten, steamIDUnknown );\n#else\n\t// No Steam-sourced launch commands are accepted in the offline target.\n#endif\n}"),
+        ("void CSecureLaunchSystem::OnGameRichPresenceJoinRequested( GameRichPresenceJoinRequested_t *pCallback )\n{\n\tif ( !pCallback || !pCallback->m_rgchConnect[0] )\n\t\treturn;\n\n\tchar const *szConCommand = pCallback->m_rgchConnect;\n\n\t//\n\t// Work around Steam Overlay bug that it doesn't replace %20 characters\n\t//\n\tCFmtStr fmtCommand;\n\tif ( strstr( szConCommand, \"%20\" ) )\n\t{\n\t\tfmtCommand.AppendFormat( \"%s\", szConCommand );\n\t\twhile ( char *pszReplace = strstr( fmtCommand.Access(), \"%20\" ) )\n\t\t{\n\t\t\t*pszReplace = ' ';\n\t\t\tQ_memmove( pszReplace + 1, pszReplace + 3, Q_strlen( pszReplace + 3 ) + 1 );\n\t\t}\n\t\tszConCommand = fmtCommand.Access();\n\t}\n\n\tint nBufferSize = V_strlen( szConCommand ) + 1;\n\n\t( *m_pfnUnsafeCmdLineProcessor )( szConCommand, nBufferSize, pCallback->m_steamIDFriend );\n}", "void CSecureLaunchSystem::OnGameRichPresenceJoinRequested( GameRichPresenceJoinRequested_t *pCallback )\n{\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tif ( !pCallback || !pCallback->m_rgchConnect[0] )\n\t\treturn;\n\n\tchar const *szConCommand = pCallback->m_rgchConnect;\n\n\t//\n\t// Work around Steam Overlay bug that it doesn't replace %20 characters\n\t//\n\tCFmtStr fmtCommand;\n\tif ( strstr( szConCommand, \"%20\" ) )\n\t{\n\t\tfmtCommand.AppendFormat( \"%s\", szConCommand );\n\t\twhile ( char *pszReplace = strstr( fmtCommand.Access(), \"%20\" ) )\n\t\t{\n\t\t\t*pszReplace = ' ';\n\t\t\tQ_memmove( pszReplace + 1, pszReplace + 3, Q_strlen( pszReplace + 3 ) + 1 );\n\t\t}\n\t\tszConCommand = fmtCommand.Access();\n\t}\n\n\tint nBufferSize = V_strlen( szConCommand ) + 1;\n\n\t( *m_pfnUnsafeCmdLineProcessor )( szConCommand, nBufferSize, pCallback->m_steamIDFriend );\n#else\n\t// No Steam-sourced launch commands are accepted in the offline target.\n#endif\n}"),
+    )),
+    ("game/client/vgui_avatarimage.h", (
+        ("\tCCallback<CAvatarImage, PersonaStateChange_t, false> m_sPersonaStateChangedCallback;", "#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tCCallback<CAvatarImage, PersonaStateChange_t, false> m_sPersonaStateChangedCallback;\n#endif"),
+    )),
+    ("game/client/vgui_avatarimage.cpp", (
+        (": m_sPersonaStateChangedCallback( this, &CAvatarImage::OnPersonaStateChanged )", "#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n: m_sPersonaStateChangedCallback( this, &CAvatarImage::OnPersonaStateChanged )\n#endif"),
+        ("\tm_sPersonaStateChangedCallback.Unregister();", "#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tm_sPersonaStateChangedCallback.Unregister();\n#endif"),
+        ("bool CAvatarImage::SetAvatarSteamID( CSteamID steamIDUser, EAvatarSize avatarSize /*= k_EAvatarSize32x32 */ )\n{\n\tClearAvatarSteamID();\n\n\tm_SteamID = steamIDUser;\n\t// misyl: We determine this in UpdateAvatarImageSize.\n\t//m_AvatarSize = avatarSize;\n\tm_bLoadPending = true;\n\n\tm_sPersonaStateChangedCallback.Register( this, &CAvatarImage::OnPersonaStateChanged );\n\n\tif ( m_bSetDesiredSize )\n\t{\n\t\tLoadAvatarImage();\n\t}\n\tUpdateFriendStatus();\n\n\treturn m_bValid;\n}", "bool CAvatarImage::SetAvatarSteamID( CSteamID steamIDUser, EAvatarSize avatarSize /*= k_EAvatarSize32x32 */ )\n{\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tClearAvatarSteamID();\n\n\tm_SteamID = steamIDUser;\n\t// misyl: We determine this in UpdateAvatarImageSize.\n\t//m_AvatarSize = avatarSize;\n\tm_bLoadPending = true;\n\n\tm_sPersonaStateChangedCallback.Register( this, &CAvatarImage::OnPersonaStateChanged );\n\n\tif ( m_bSetDesiredSize )\n\t{\n\t\tLoadAvatarImage();\n\t}\n\tUpdateFriendStatus();\n\n\treturn m_bValid;\n#else\n\tClearAvatarSteamID();\n\treturn false;\n#endif\n}"),
+        ("void CAvatarImage::OnPersonaStateChanged( PersonaStateChange_t *info )\n{\n\tif ( ( info->m_ulSteamID == m_SteamID.ConvertToUint64() ) && ( info->m_nChangeFlags & k_EPersonaChangeAvatar ) )\n\t{\n\t\t// Mark us as invalid.\n\t\tm_bValid = false;\n\t\tm_bLoadPending = true;\n\n\t\t// Poll\n\t\tUpdateAvatarImageSize();\n\t\tLoadAvatarImage();\n\t}\n}", "void CAvatarImage::OnPersonaStateChanged( PersonaStateChange_t *info )\n{\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tif ( ( info->m_ulSteamID == m_SteamID.ConvertToUint64() ) && ( info->m_nChangeFlags & k_EPersonaChangeAvatar ) )\n\t{\n\t\t// Mark us as invalid.\n\t\tm_bValid = false;\n\t\tm_bLoadPending = true;\n\n\t\t// Poll\n\t\tUpdateAvatarImageSize();\n\t\tLoadAvatarImage();\n\t}\n#else\n\t// No persona callback is registered in the offline target.\n#endif\n}"),
+        ("void CAvatarImage::LoadAvatarImage()\n{\n\tUpdateAvatarImageSize();\n\n#ifdef CSS_PERF_TEST\n\treturn;\n#endif\n\t// attempt to retrieve the avatar image from Steam\n\tif ( m_bLoadPending && steamapicontext->SteamFriends() && steamapicontext->SteamUtils() && gpGlobals->curtime >= m_fNextLoadTime )\n\t{\n\t\tif ( !steamapicontext->SteamFriends()->RequestUserInformation( m_SteamID, false ) )\n\t\t{\n\t\t\tint iAvatar = 0;\n\t\t\tswitch( m_AvatarSize )\n\t\t\t{\n\t\t\t\tcase k_EAvatarSize32x32: \n\t\t\t\t\tiAvatar = steamapicontext->SteamFriends()->GetSmallFriendAvatar( m_SteamID );\n\t\t\t\t\tbreak;\n\t\t\t\tcase k_EAvatarSize64x64: \n\t\t\t\t\tiAvatar = steamapicontext->SteamFriends()->GetMediumFriendAvatar( m_SteamID );\n\t\t\t\t\tbreak;\n\t\t\t\tcase k_EAvatarSize184x184: \n\t\t\t\t\tiAvatar = steamapicontext->SteamFriends()->GetLargeFriendAvatar( m_SteamID );\n\t\t\t\t\tbreak;\n\t\t\t}\n\n\t\t\t//Msg( \"Got avatar %d for SteamID %llud (%s)\\n\", iAvatar, m_SteamID.ConvertToUint64(), steamapicontext->SteamFriends()->GetFriendPersonaName( m_SteamID ) );\n\n\t\t\tif ( iAvatar > 0 ) // if its zero, user doesn't have an avatar.  If -1, Steam is telling us that it's fetching it\n\t\t\t{\n\t\t\t\tuint32 wide = 0, tall = 0;\n\t\t\t\tif ( steamapicontext->SteamUtils()->GetImageSize( iAvatar, &wide, &tall ) && wide > 0 && tall > 0 )\n\t\t\t\t{\n\t\t\t\t\tint destBufferSize = wide * tall * 4;\n\t\t\t\t\tbyte *rgbDest = (byte*)stackalloc( destBufferSize );\n\t\t\t\t\tif ( steamapicontext->SteamUtils()->GetImageRGBA( iAvatar, rgbDest, destBufferSize ) )\n\t\t\t\t\t\tInitFromRGBA( iAvatar, rgbDest, wide, tall );\n\t\t\t\t\t\n\t\t\t\t\tstackfree( rgbDest );\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\n\t\tif ( m_bValid )\n\t\t{\n\t\t\t// if we have a valid image, don't attempt to load it again\n\t\t\tm_bLoadPending = false;\n\t\t}\n\t\telse\n\t\t{\n\t\t\t// otherwise schedule another attempt to retrieve the image\n\t\t\tm_fNextLoadTime = gpGlobals->curtime + 1.0f;\n\t\t}\n\t}\n}", "void CAvatarImage::LoadAvatarImage()\n{\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tUpdateAvatarImageSize();\n\n#ifdef CSS_PERF_TEST\n\treturn;\n#endif\n\t// attempt to retrieve the avatar image from Steam\n\tif ( m_bLoadPending && steamapicontext->SteamFriends() && steamapicontext->SteamUtils() && gpGlobals->curtime >= m_fNextLoadTime )\n\t{\n\t\tif ( !steamapicontext->SteamFriends()->RequestUserInformation( m_SteamID, false ) )\n\t\t{\n\t\t\tint iAvatar = 0;\n\t\t\tswitch( m_AvatarSize )\n\t\t\t{\n\t\t\t\tcase k_EAvatarSize32x32: \n\t\t\t\t\tiAvatar = steamapicontext->SteamFriends()->GetSmallFriendAvatar( m_SteamID );\n\t\t\t\t\tbreak;\n\t\t\t\tcase k_EAvatarSize64x64: \n\t\t\t\t\tiAvatar = steamapicontext->SteamFriends()->GetMediumFriendAvatar( m_SteamID );\n\t\t\t\t\tbreak;\n\t\t\t\tcase k_EAvatarSize184x184: \n\t\t\t\t\tiAvatar = steamapicontext->SteamFriends()->GetLargeFriendAvatar( m_SteamID );\n\t\t\t\t\tbreak;\n\t\t\t}\n\n\t\t\t//Msg( \"Got avatar %d for SteamID %llud (%s)\\n\", iAvatar, m_SteamID.ConvertToUint64(), steamapicontext->SteamFriends()->GetFriendPersonaName( m_SteamID ) );\n\n\t\t\tif ( iAvatar > 0 ) // if its zero, user doesn't have an avatar.  If -1, Steam is telling us that it's fetching it\n\t\t\t{\n\t\t\t\tuint32 wide = 0, tall = 0;\n\t\t\t\tif ( steamapicontext->SteamUtils()->GetImageSize( iAvatar, &wide, &tall ) && wide > 0 && tall > 0 )\n\t\t\t\t{\n\t\t\t\t\tint destBufferSize = wide * tall * 4;\n\t\t\t\t\tbyte *rgbDest = (byte*)stackalloc( destBufferSize );\n\t\t\t\t\tif ( steamapicontext->SteamUtils()->GetImageRGBA( iAvatar, rgbDest, destBufferSize ) )\n\t\t\t\t\t\tInitFromRGBA( iAvatar, rgbDest, wide, tall );\n\t\t\t\t\t\n\t\t\t\t\tstackfree( rgbDest );\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\n\t\tif ( m_bValid )\n\t\t{\n\t\t\t// if we have a valid image, don't attempt to load it again\n\t\t\tm_bLoadPending = false;\n\t\t}\n\t\telse\n\t\t{\n\t\t\t// otherwise schedule another attempt to retrieve the image\n\t\t\tm_fNextLoadTime = gpGlobals->curtime + 1.0f;\n\t\t}\n\t}\n#else\n\tm_bLoadPending = false;\n#endif\n}"),
+        ("void CAvatarImage::UpdateFriendStatus( void )\n{\n\tif ( !m_SteamID.IsValid() )\n\t\treturn;\n\n\tif ( steamapicontext->SteamFriends() && steamapicontext->SteamUtils() )\n\t\tm_bFriend = steamapicontext->SteamFriends()->HasFriend( m_SteamID, k_EFriendFlagImmediate );\n}", "void CAvatarImage::UpdateFriendStatus( void )\n{\n#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))\n\tif ( !m_SteamID.IsValid() )\n\t\treturn;\n\n\tif ( steamapicontext->SteamFriends() && steamapicontext->SteamUtils() )\n\t\tm_bFriend = steamapicontext->SteamFriends()->HasFriend( m_SteamID, k_EFriendFlagImmediate );\n#else\n\tm_bFriend = false;\n#endif\n}"),
+    )),
+):
+    path = root / rel
+    data = path.read_bytes()
+    nl = b"\r\n" if b"\r\n" in data else b"\n"
+    if b"// No Steam-sourced launch commands are accepted in the offline target." in data or b"#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))" in data:
+        raise SystemExit(f"{rel}: offline client callback overlay already applied")
+    changed = data
+    for old, new in edits:
+        old = old.encode("latin-1").replace(b"\n", nl)
+        new = new.encode("latin-1").replace(b"\n", nl)
+        if changed.count(old) != 1:
+            raise SystemExit(f"{rel}: unexpected offline client callback anchor")
+        changed = changed.replace(old, new, 1)
+    saved = backup / rel
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, saved)
+    path.write_bytes(changed)
+    print(f"Applied offline client callback isolation: {rel}")
+PY
+fi
 # The offline Hidden client must not initialize or register logon callbacks
 # against the desktop Steam SDK. Scope to CClientSteamContext, not NO_STEAM
 # globally: other game/engine Steam consumers remain subject to ABI review.
@@ -755,6 +801,18 @@ for unit in $units; do
       else
         echo "Offline Steam Timeline import audit PASS"
       fi
+    fi
+    if [[ "$side" == client ]]; then
+      case "$unit" in
+        game/shared/secure_command_line.cpp|game/client/vgui_avatarimage.cpp)
+          if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
+            echo "Unexpected offline client callback import: $unit" >&2
+            failed=1
+          else
+            echo "Offline client callback import audit PASS: $unit"
+          fi
+          ;;
+      esac
     fi
     if [[ "$side" == client && "$unit" == game/client/clientsteamcontext.cpp ]]; then
       if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
