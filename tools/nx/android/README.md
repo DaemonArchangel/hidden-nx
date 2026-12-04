@@ -257,3 +257,6 @@ f2b3d6a latest three workflow lanes and exact blocker report green (client raw 1
 
 
 b140ca7 baseline green, remaining push workflows pending at inspection. Extend metadata-only comparison with `shared_service_ownership_audit`: exact original and external providers in pinned load order, pre-link candidate definitions, importers, provisional host-first lookup and ownership conflict flags. Missing candidate visibility is not proof of missing providers. Reference check also enforces unique load entries and recorded game-module import/export counts. Run the existing comparison command with `--require-reference` when reference inventory is available. No linker gate changes; synthetic regression coverage added, CI pending.
+
+
+1262b25 all applicable CI green; CPU-frequency ABI regression and archive definitions PASS, client strict 16/server 14. Offline server overlay removes VCR mode checks only from NPC and physics timing and replaces VScript VCR localtime call with actual time and Plat_localtime conversion (leave script table unchanged on failure). Preserve configured normal think limits, desktop paths and other SDK sources. VCR recording/playback explicitly out of scope. Require no g_pVCR import from all three reviewed objects; expected server strict 13, not verified. No linker gate changes.
