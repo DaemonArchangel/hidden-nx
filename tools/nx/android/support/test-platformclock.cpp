@@ -1,4 +1,5 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
+#include "../../../../src/public/vtf/vtf_bounds_nx.h"
 #include "../../../../src/tier0/processstatus_core_nx.h"
 #include "../../../../src/public/tier0/fasttimer_units_nx.h"
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
@@ -82,6 +83,22 @@ int main()
     for (uint64_t us : {0ULL, 1ULL, 1000ULL, 86400000000ULL, 31536000000000ULL})
         assert(Microseconds(FromMicroseconds(us)) == us);
     std::puts("fasttimer nanosecond conversion long duration and saturation PASS");
+    using namespace hidden_nx_vtf;
+    uint64_t imageBytes = 0;
+    assert(TextureBytes(4,4,1,1,1,4,false,3,0,imageBytes) && imageBytes==84);
+    assert(TextureBytes(4,4,1,1,1,8,true,3,0,imageBytes) && imageBytes==24);
+    assert(TextureBytes(4,4,1,2,6,16,true,3,1,imageBytes) && imageBytes==576);
+    assert(!TextureBytes(65535,65535,65535,65535,6,16,false,16,0,imageBytes));
+    assert(!TextureBytes(6,4,1,1,1,8,true,3,0,imageBytes));
+    assert(!TextureBytes(4,4,1,0,1,4,false,3,0,imageBytes));
+    assert(!TextureBytes(4,4,1,1,1,4,false,3,3,imageBytes));
+    assert(!TextureBytes(4,4,1,1,1,4,false,4,0,imageBytes));
+    assert(ValidResource(16,16) && !ValidResource(17,16) && !ValidResource(-1,16));
+    assert(!ValidResource(INT_MAX,INT_MAX));
+    assert(ValidOffset(100,80,80,true) && !ValidOffset(100,80,80,false));
+    assert(!ValidOffset(79,80,100,true) && !ValidOffset(UINT64_MAX,80,100,true));
+    assert(Range(80,16,96) && !Range(80,17,96) && !Range(UINT64_MAX,2,96));
+    std::puts("VTF packed resource bounds, mip chain size and overflow PASS");
     Clock real(now - 2000000000ULL);
     assert(real.Seconds() >= 2.0);
     assert(real.Milliseconds() >= 2000);

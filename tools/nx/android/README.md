@@ -224,3 +224,6 @@ c058f54 all applicable workflows green, client raw 166/strict 24, server raw 154
 
 
 30339f6 VTF compile failed on duplicate version 4 cases and missing RGBA float resampling declaration. Exact overlay removes duplicate cases, declares real donor resample provider locally, adds pinned bitmap/resample.cpp and combined symbol check. Respect legacy header padding via bounded declared header size, reject invalid frame/format/skip inputs. Compile-only, asset bounds and runtime still require review. No gate changes. CI pending.
+
+
+ee5353b all triggered workflows green; VTF factory/deserializer/float resampler candidate verified. Add exact packed disk layout assertion and bounded full mip chain/resource sizes, offset/declared header checks and regression tests. Per-allocation INT_MAX/16 limit protects donor signed reuse heuristic; unusual oversized assets may be rejected. Pixel conversion providers and actual texture/runtime verification remain outstanding. Compile-only, gates unchanged.
