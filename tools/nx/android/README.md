@@ -77,3 +77,6 @@ At 391a747 Tier2 local material utility compiled and six of seven Tier2 units pa
 
 
 At b1c0872 nine archives and both relocatable links pass (274 client / 222 server remaining names). Android-only p4helpers_nx archive uses Hidden's own declarations and real IP4 provider when present; unlike older donor it covers Delete/GetFileState and delegates SetFileType. No desktop project change. Optional provider absence handled explicitly; strict shared linking and APK metadata gate remain open. New archive pending CI.
+
+
+At 9fbecff ten SDK archives and both relocatable links passed (client 274/server 220 remaining raw names). P4 helper symbols resolved. The ABI comparison now also checks unchanged engine modules' exact imports previously supplied by original game modules against candidate visible definitions from link diagnostic ZIPs. Older ZIPs yield unavailable visibility rather than a false pass. This is not final dynamic-symbol or runtime ABI proof; return exact APK metadata to evaluate it. Strict final link still required.

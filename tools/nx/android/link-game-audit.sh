@@ -108,6 +108,17 @@ PY
  fi
  "$bin/llvm-nm" --undefined-only "$out/work/game-with-support.o" > "$out/support-unresolved.txt"
  "$bin/llvm-nm" --undefined-only --demangle "$out/work/game-with-support.o" > "$out/support-unresolved-demangled.txt"
+ # Collect externally visible definitions before final shared linking.
+ # This is a candidate export set, not a dynamic symbol table or ABI proof.
+ "$bin/llvm-readelf" --symbols --wide "$out/work/game-with-support.o" |
+   awk '$5 ~ /^(GLOBAL|WEAK)$/ && $6 ~ /^(DEFAULT|PROTECTED)$/ && $7 != "UND" && NF >= 8 {print $8}' |
+   LC_ALL=C sort -u > "$out/candidate-visible-definitions.txt"
+ test -s "$out/candidate-visible-definitions.txt"
+ if grep -Fxq CreateInterface "$out/candidate-visible-definitions.txt"; then
+   echo "CreateInterface candidate visibility PASS" | tee -a "$out/link-summary.txt"
+ else
+   echo "CreateInterface candidate visibility REVIEW" | tee -a "$out/link-summary.txt"
+ fi
  python3 - "$out" <<'PY'
 import pathlib, sys
 out = pathlib.Path(sys.argv[1])

@@ -17,6 +17,22 @@ class TestABI(unittest.TestCase):
         row = audit.compare(engine, game, {"client": names}, manifest)["candidate_import_audit"]["client"]
         self.assertEqual(row["counts"], {"wrapper_host_table": 1, "external_engine_export": 1, "not_found_in_external_providers": 2, "versioned_export_review": 1})
         self.assertEqual(row["symbols"]["not_found_in_external_providers"][1]["binding"], "weak")
+    def test_reverse_imports(self):
+        engine = {"sha256": "engine", "libraries": [
+            {"name": "libengine.so", "exports": ["already"], "imports": ["required", "missing", "already", "host"]},
+        ]}
+        game = {"sha256": "game", "libraries": [
+            {"name": "libclient.so", "exports": ["required", "missing", "already", "host"], "sha256": "c"},
+            {"name": "libserver.so", "exports": [], "sha256": "s"},
+        ]}
+        manifest = {"revision": "test", "modules": ["libengine.so", "libclient.so", "libserver.so"], "host_imports": ["host"]}
+        result = audit.compare(engine, game, {}, manifest, {"client": {"required"}, "server": set()})
+        reverse = result["reverse_import_audit"]
+        self.assertEqual(reverse["counts"], {"candidate_definition_missing": 1, "candidate_definition_present": 1})
+        self.assertEqual(reverse["symbols"][0]["symbol"], "missing")
+        self.assertEqual(reverse["symbols"][1]["candidate_providers"], ["client"])
+        result = audit.compare(engine, game, {}, manifest)
+        self.assertEqual(result["reverse_import_audit"]["counts"], {"candidate_visibility_unavailable": 2})
     def test_bad_nm(self):
         with self.assertRaises(ValueError):
             audit.nm_names(" T defined\n")
