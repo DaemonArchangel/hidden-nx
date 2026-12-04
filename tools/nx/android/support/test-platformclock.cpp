@@ -1,10 +1,20 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
+#include "../../../../src/tier0/timestamplog_core_nx.h"
 #include <cstring>
 #include <cassert>
 #include <cstdio>
 #include <thread>
 #include <vector>
+
+static bool FormatTest(char *buffer, size_t capacity, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    const bool result = hidden_nx_timestamplog::FormatMessage(buffer, capacity, format, args);
+    va_end(args);
+    return result;
+}
 
 int main()
 {
@@ -174,5 +184,36 @@ int main()
     assert(UTCToEpoch(nullptr) == time_t(-1) && errno == EINVAL);
     std::printf("platform calendar UTC normalization: %u libc comparison cases PASS\n", cases);
     std::puts("platform calendar UTC, local time, bounded ctime and concurrency PASS");
+    using hidden_nx_timestamplog::Timeline;
+    Timeline timeline;
+    auto stamp = timeline.Record(123);
+    assert(stamp.elapsedUs == 123 && stamp.deltaUs == 123);
+    stamp = timeline.Record(200);
+    assert(stamp.elapsedUs == 200 && stamp.deltaUs == 77);
+    stamp = timeline.Record(150);
+    assert(stamp.elapsedUs == 200 && stamp.deltaUs == 0);
+    std::vector<std::thread> logThreads;
+    for (unsigned i = 0; i < 4; ++i)
+        logThreads.emplace_back([&, i] {
+            for (unsigned j = 0; j < 1000; ++j)
+            {
+                const uint64_t requested = 1000 + i * 1000 + j;
+                const auto sample = timeline.Record(requested);
+                assert(sample.elapsedUs >= requested);
+                assert(sample.deltaUs <= sample.elapsedUs);
+            }
+        });
+    for (auto &thread : logThreads)
+        thread.join();
+    stamp = timeline.Record(0);
+    assert(stamp.elapsedUs == 4999 && stamp.deltaUs == 0);
+    char log[16];
+    assert(FormatTest(log, sizeof(log), "%s %d\n", "scope", 42));
+    assert(strcmp(log, "scope 42 ") == 0);
+    assert(FormatTest(log, 5, "%s", "abcdef"));
+    assert(strcmp(log, "abcd") == 0);
+    assert(!FormatTest(log, 0, "%s", "bad"));
+    assert(!FormatTest(log, sizeof(log), nullptr));
+    std::puts("timestamp log bounded formatting and concurrent monotonic timeline PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

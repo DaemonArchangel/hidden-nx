@@ -155,3 +155,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 d5b3af3 five workflows green, calendar host regression passed. Add timezone-independent Plat_timegm with full Gregorian normalization and 64-bit arithmetic, compared against host libc on 7,840 cases plus overflow and -1 handling. No wrapper timegm_fake dependency; existing raw review and strict gates unchanged. CI pending.
+
+
+25f9dce all five workflows green; 7,840 UTC comparison tests passed. Add real opt-in COM_TimestampedLog via engine-owned CommandLine_Tier0/Msg, monotonic benchmark-independent microsecond stamps, atomic timeline and bounded single-line formatting. No file sink or ETW on NX; command-line provider and runtime log delivery remain unresolved. Host regression added, no raw allowlist or strict gate edits. CI pending.
