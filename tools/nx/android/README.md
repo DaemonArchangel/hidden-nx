@@ -197,3 +197,6 @@ dd57b95 atomic import audit and all triggered workflows green; verified client r
 
 
 b7d4567 all four workflows green; particle core job 145184666036 passed. Add six pinned built-in particle implementation families to the compile-only candidate, check exact blob identities and all registration definitions, reject remaining registration imports. Sheet parser, render sorting and runtime interface checks still outstanding. No game-link admission or dependency gate changes. CI pending.
+
+
+d332524 four workflows green; all eight particle units and six registration definitions verified. Add pinned psheet.cpp to compile candidate with pre-allocation validation, 4-on-disk/2-in-memory bounds fix, fractional total time, initialized sample/fallback state and rejected-sheet cleanup. Host malformed/truncation tests added; real assets/runtime still unverified. No game-link admission or gate changes. CI pending.

@@ -8,6 +8,7 @@
 #include "../../../../src/public/tier1/memstack_bounds_nx.h"
 #include "../../../../src/tier1/uniqueid_core_nx.h"
 #include "../../../../src/public/tier1/contextsort_nx.h"
+#include "../../../../src/public/particles/sheet_validate_nx.h"
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -434,5 +435,53 @@ int main()
     for (auto &thread : sortThreads)
         thread.join();
     std::puts("context-local sort 2048 concurrent differential cases PASS");
+    struct SheetReader
+    {
+        std::vector<uint32_t> words;
+        size_t pos = 0;
+        bool valid = true;
+        uint32_t Next() {
+            if (pos >= words.size()) { valid = false; return 0; }
+            return words[pos++];
+        }
+        int GetInt() { return static_cast<int32_t>(Next()); }
+        float GetFloat() { uint32_t bits = Next(); float value; memcpy(&value, &bits, 4); return value; }
+        bool IsValid() const { return valid; }
+        void PushFloat(float value) { uint32_t bits; memcpy(&bits, &value, 4); words.push_back(bits); }
+    };
+    auto makeSheet = [](int version) {
+        SheetReader sheet;
+        sheet.words = {unsigned(version), 1, 3, 0, 2};
+        sheet.PushFloat(0.5f);
+        for (int frame = 0; frame < 2; ++frame) {
+            sheet.PushFloat(0.25f);
+            for (int i = 0; i < (version ? 16 : 4); ++i)
+                sheet.PushFloat(float(i) / 16.0f);
+        }
+        return sheet;
+    };
+    auto validateSheet = [](SheetReader sheet) {
+        return hidden_nx_sheet::Validate(sheet, 64, 1024, 4);
+    };
+    for (int version : {0, 1}) {
+        const auto sheet = makeSheet(version);
+        assert(validateSheet(sheet));
+        for (size_t n = 0; n < sheet.words.size(); ++n) {
+            auto truncated = sheet;
+            truncated.words.resize(n);
+            assert(!validateSheet(truncated));
+        }
+        for (uint32_t count : {0u, 1025u, UINT_MAX}) {
+            auto bad = sheet; bad.words[4] = count; assert(!validateSheet(bad));
+        }
+        auto bad = sheet; bad.words[2] = 64; assert(!validateSheet(bad));
+        bad = sheet; bad.words[5] = 0; assert(!validateSheet(bad));
+        bad = sheet; bad.words[6] = 0x7fc00000u; assert(!validateSheet(bad));
+        bad = sheet; bad.words[7] = 0x7f800000u; assert(!validateSheet(bad));
+        bad = sheet; bad.words[1] = 2;
+        bad.words.insert(bad.words.end(), sheet.words.begin()+2, sheet.words.end());
+        assert(!validateSheet(bad));
+    }
+    std::puts("particle sheet version, fractional time, bounds, truncation and duplicate validation PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }
