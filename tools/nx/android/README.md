@@ -80,3 +80,6 @@ At b1c0872 nine archives and both relocatable links pass (274 client / 222 serve
 
 
 At 9fbecff ten SDK archives and both relocatable links passed (client 274/server 220 remaining raw names). P4 helper symbols resolved. The ABI comparison now also checks unchanged engine modules' exact imports previously supplied by original game modules against candidate visible definitions from link diagnostic ZIPs. Older ZIPs yield unavailable visibility rather than a false pass. This is not final dynamic-symbol or runtime ABI proof; return exact APK metadata to evaluate it. Strict final link still required.
+
+
+CI policy after 31e0acd: pushes run the full compile and actual strict-link attempt, then fail on any new link error or increased unresolved count relative to the fixed reviewed baseline. Known dependency debt is explicitly BLOCKED, not a successful shared link. Manual full coverage workflow dispatch defaults to strict (any unsuccessful shared link fails); direct script also defaults strict. No runnable payload on blocked audit. Exact APK ABI metadata remains necessary. Do not expand the known blocker baseline merely to turn a regression green.

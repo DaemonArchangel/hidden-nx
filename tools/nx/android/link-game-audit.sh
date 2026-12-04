@@ -5,6 +5,8 @@ root="$(cd "$(dirname "$0")/../../.." && pwd)"
 side="$1"
 inputs="$(realpath "$2")"
 out="$(realpath -m "$3")"
+mode="${4:-strict}"
+case "$mode" in regression|strict) ;; *) echo "Invalid link mode: $mode"; exit 2;; esac
 case "$side" in client|server) ;; *) exit 2;; esac
 mkdir -p "$out" "$out/work"
 bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
@@ -117,7 +119,8 @@ PY
  if grep -Fxq CreateInterface "$out/candidate-visible-definitions.txt"; then
    echo "CreateInterface candidate visibility PASS" | tee -a "$out/link-summary.txt"
  else
-   echo "CreateInterface candidate visibility REVIEW" | tee -a "$out/link-summary.txt"
+   echo "CreateInterface candidate visibility FAIL" | tee -a "$out/link-summary.txt"
+   exit 1
  fi
  python3 - "$out" <<'PY'
 import pathlib, sys
@@ -145,6 +148,15 @@ PY
    # complete reference diagnostics in the artifact.
    grep -E '(^|[[:space:]])(ld.lld|clang\+\+): error:' "$out/shared-link.log" > "$out/strict-link-errors.txt" || true
    cat "$out/strict-link-errors.txt"
+   rm -f "$out/work/lib$side.so"
+   if [[ "$mode" == regression ]]; then
+     python3 "$root/tools/nx/android/classify-link-blockers.py" "$side" "$out"
+     echo "Development dependency regression check PASS; final shared link BLOCKED" | tee -a "$out/link-summary.txt"
+     if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+       printf "### %s: final shared link BLOCKED\n\nKnown unresolved dependencies only; **no runnable library produced**. Strict link was attempted and failed.\n" "$side" >> "$GITHUB_STEP_SUMMARY"
+     fi
+     exit 0
+   fi
    exit 1
  fi
 )

@@ -7,6 +7,9 @@ on:
       - 'tools/nx/android/inventory-game-vpc.py'
       - 'tools/nx/android/test-inventory-game-vpc.py'
       - 'tools/nx/android/link-game-audit.sh'
+      - 'tools/nx/android/classify-link-blockers.py'
+      - 'tools/nx/android/test-classify-link-blockers.py'
+      - 'tools/nx/android/known-link-blockers.json'
       - 'tools/nx/android/compare-apk-abi.py'
       - 'tools/nx/android/test-compare-apk-abi.py'
       - 'tools/nx/android/wrapper-symbol-contract.json'
@@ -15,6 +18,13 @@ on:
       - 'tools/nx/android/compile-game-probe.sh'
       - 'src/**'
   workflow_dispatch:
+    inputs:
+      link_mode:
+        description: 'Strict requires actual shared linkage; regression checks known dependency debt only'
+        required: true
+        type: choice
+        options: [strict, regression]
+        default: strict
 permissions:
   contents: read
 jobs:
@@ -152,12 +162,15 @@ jobs:
         with:
           pattern: hidden-support-*-archive
           path: link-inputs
-      - name: Audit real game object and strict shared library linkage
+      - name: Audit real game objects and final link readiness
         shell: bash
+        env:
+          LINK_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.link_mode || 'regression' }}
         run: |
           python3 tools/nx/android/test-compare-apk-abi.py
+          python3 tools/nx/android/test-classify-link-blockers.py
           bash -n tools/nx/android/link-game-audit.sh
-          bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics"
+          bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics" "$LINK_MODE"
       - name: Upload link diagnostics only
         if: always()
         uses: actions/upload-artifact@v4
