@@ -122,3 +122,6 @@ ea2f09d event synchronization verified green (27 coverage jobs, strict undefined
 
 
 ef4dab1 TLS host sanitizer and both Switch wrapper variants verified green. New threadlifecycle_nx lane implements Hidden-owned CThread pthread lifecycle and synchronous Init handshake; worker constructor now initializes manual events and functor pointer. Pinned bridge uses fixed 1 MiB stack, priority operations remain unimplemented; timed Join may wait on final TLS teardown after Run exits. Caller-side worker dispatch, suspend/stop protocol and runtime verification remain outstanding. New pthread names reviewed, raw ceilings and strict gate unchanged. CI pending; no runnable Hidden payload.
+
+
+85b520c verified all four triggered workflows green (29 coverage jobs); strict undefined 115 client / 74 server, raw 250 / 207. Add donor_random lane with pinned deterministic uniform/Gaussian RNG source, header/source hash checks and narrow signed-overflow corrections. Cross-module global stream ownership and runtime sequence parity remain unverified. Existing regression gates unchanged; no runnable payload.

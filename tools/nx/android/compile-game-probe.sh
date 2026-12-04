@@ -32,7 +32,7 @@ git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine
 git -C "$up/engine" sparse-checkout init --no-cone
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
@@ -47,6 +47,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
       printf '/public/tier3/mdlutils.h\n'
     elif [[ "$side" == donor_imageformat ]]; then
       printf '/public/bitmap/imageformat.h\n'
+    elif [[ "$side" == donor_random ]]; then
+      printf '/public/vstdlib/random.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -57,7 +59,7 @@ git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
@@ -97,6 +99,13 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/bitmap/imageformat.cpp")" = 6e2c99c183f481f12a631cba8523a9409927691a
     python3 "$root/tools/nx/android/support/adapt-imageformat.py" "$up/engine/bitmap/imageformat.cpp"
     sha256sum "$up/engine/bitmap/imageformat.cpp" > "$out/adapted-imageformat-sha256.txt"
+  elif [[ "$side" == donor_random ]]; then
+    # Same class fields/signatures; donor differs only in pragma guards.
+    test "$(git hash-object "$src/public/vstdlib/random.h")" = fdfd09c60614d1302a3cc8c1f28dfad0f3227ac5
+    test "$(git hash-object "$up/engine/public/vstdlib/random.h")" = 6909a107e7a1802cd81b83e816e163d89a9ffc6d
+    test "$(git hash-object "$up/engine/vstdlib/random.cpp")" = e8a757aa0a18a3ae8dd61760c982b0a46d1961b8
+    python3 "$root/tools/nx/android/support/adapt-random.py" "$up/engine/vstdlib/random.cpp"
+    sha256sum "$up/engine/vstdlib/random.cpp" > "$out/adapted-random-sha256.txt"
   fi
 fi
 python3 - "$header" <<'PY'
@@ -231,7 +240,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -295,7 +304,7 @@ for unit in $units; do
     flags+=(-std=gnu11)
   fi
   source="$src/$unit"
-  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat ]]; then
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]]; then
       source="$up/engine/$unit"
     fi
