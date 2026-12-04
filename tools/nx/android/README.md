@@ -86,3 +86,6 @@ CI policy after 31e0acd: pushes run the full compile and actual strict-link atte
 
 
 8ce7898 green development baseline verified (47236299566). New donor Tier3 model preview implementation compiles against Hidden's newer CMDL header, with exact pinned blob checks and temporary source adaptation for jiggle-state initialization, cleanup and actual procedural simulation. The client already provides real CJiggleBones. CI and runtime behavior remain unverified; strict linking and APK ABI gate outstanding.
+
+
+Model utility revision a9769f2 passed all four workflows; exact post-link counts unavailable due to job API timeouts. Add pinned image-format implementation with reviewed header blob checks, ATI metadata table reorder and DXT1 one-bit-alpha size correction. New client support archive pending CI; no final texture pipeline or runtime equivalence claimed. Exact APK metadata still needed.

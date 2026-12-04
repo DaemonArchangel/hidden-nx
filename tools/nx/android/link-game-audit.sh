@@ -81,7 +81,7 @@ PY
  # datatables as a compile regression, not a redundant link provider.
  # Reviewed Android donor subsets, compiled against Hidden headers.
  libraries=(tier1 mathlib choreoobjects donor_tier2 donor_tier3 p4helpers_nx)
- if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls jigglebones_client); fi
+ if [[ "$side" == client ]]; then libraries+=(vgui_controls matsys_controls jigglebones_client donor_imageformat); fi
  archives=()
  : > "$out/support-archive-sha256.txt"
  : > "$out/support-archive-definitions.txt"

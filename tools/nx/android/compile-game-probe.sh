@@ -32,7 +32,7 @@ git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine
 git -C "$up/engine" sparse-checkout init --no-cone
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
@@ -45,6 +45,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
       printf '/common/networksystem/inetworksystem.h\n'
     elif [[ "$side" == donor_tier3 ]]; then
       printf '/public/tier3/mdlutils.h\n'
+    elif [[ "$side" == donor_imageformat ]]; then
+      printf '/public/bitmap/imageformat.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -55,7 +57,7 @@ git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
@@ -89,6 +91,12 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
     test "$(git hash-object "$up/engine/tier3/mdlutils.cpp")" = afe87294170bbfea31b7a43e17f862e413b4e6c4
     python3 "$root/tools/nx/android/support/adapt-mdlutils.py" "$up/engine/tier3/mdlutils.cpp"
     sha256sum "$up/engine/tier3/mdlutils.cpp" > "$out/adapted-mdlutils-sha256.txt"
+  elif [[ "$side" == donor_imageformat ]]; then
+    test "$(git hash-object "$src/public/bitmap/imageformat.h")" = 394e8bc65553fdcab838bb3da9a9d284806ac61f
+    test "$(git hash-object "$up/engine/public/bitmap/imageformat.h")" = 1f78b07807f4ae4e98d148393cce1aea1c05c95c
+    test "$(git hash-object "$up/engine/bitmap/imageformat.cpp")" = 6e2c99c183f481f12a631cba8523a9409927691a
+    python3 "$root/tools/nx/android/support/adapt-imageformat.py" "$up/engine/bitmap/imageformat.cpp"
+    sha256sum "$up/engine/bitmap/imageformat.cpp" > "$out/adapted-imageformat-sha256.txt"
   fi
 fi
 python3 - "$header" <<'PY'
@@ -223,7 +231,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -287,7 +295,7 @@ for unit in $units; do
     flags+=(-std=gnu11)
   fi
   source="$src/$unit"
-  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 ]]; then
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]]; then
       source="$up/engine/$unit"
     fi
