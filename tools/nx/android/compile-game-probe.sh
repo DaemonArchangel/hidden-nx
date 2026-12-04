@@ -466,6 +466,34 @@ path.write_bytes(data.replace(old, new, 1))
 print("Applied Hidden-NX private particle pool teardown isolation")
 PY
 fi
+# Offline listen-server gameplay does not require Steam identity, authentication
+# or stats. Retain the real context objects (zeroed by their constructors),
+# shutdown/level transitions, and all engine-owned services.
+if [[ "$side" == server ]]; then
+  python3 - "$src" "$up/original" <<'PY'
+import pathlib, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+rel = "game/server/gameinterface.cpp"
+path = root / rel
+data = path.read_bytes()
+nl = b"\r\n" if b"\r\n" in data else b"\n"
+guard = b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+def lines(value):
+    return value.encode("ascii").replace(b"\n", nl)
+init = lines("#ifndef _X360\n\ts_SteamAPIContext.Init();\n\ts_SteamGameServerAPIContext.Init();\n#endif")
+activated = lines("void CServerGameDLL::GameServerSteamAPIActivated( void )\n{\n#ifndef NO_STEAM")
+if guard in data or data.count(init) != 1 or data.count(activated) != 1:
+    raise SystemExit("unexpected offline server Steam context anchor")
+changed = data.replace(init, init.replace(b"#ifndef _X360", b"#if !defined(_X360)" + guard))
+changed = changed.replace(activated, activated.replace(b"#ifndef NO_STEAM", b"#if !defined(NO_STEAM)" + guard))
+saved = backup / rel
+if not saved.exists():
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, saved)
+path.write_bytes(changed)
+print("Applied offline server Steam context activation isolation")
+PY
+fi
 # Hidden-NX 1.0 is an offline game, not a Source VCR recording/playback
 # target. Scope this to the three audited server TUs; do not define NO_VCR
 # globally (its calendar fallback returns invalid zeroed dates).
@@ -640,6 +668,14 @@ for unit in $units; do
         failed=1
       else
         echo "Private particle pool teardown import audit PASS"
+      fi
+    fi
+    if [[ "$side" == server && "$unit" == game/server/gameinterface.cpp ]]; then
+      if grep -E '[[:space:]](SteamAPI_|SteamGameServer_|SteamInternal_)' "$out/$name-undefined.txt"; then
+        echo "Unexpected offline server Steam context import" >&2
+        failed=1
+      else
+        echo "Offline server Steam context import audit PASS"
       fi
     fi
     if [[ "$side" == server ]]; then

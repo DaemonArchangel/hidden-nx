@@ -194,3 +194,30 @@ for side in ("client", "server"):
         assert subprocess.run(command, input=optional[0], text=True, capture_output=True).returncode != 0
         assert (backup / rels[0]).read_bytes() == original
 print("Offline Steam Cloud and Timeline overlays, local file preservation and side isolation PASS")
+
+# Check both server activation sites against the real game interface source.
+server_steam = [code for cmd, code in blocks if "unexpected offline server Steam context anchor" in code]
+if len(server_steam) != 1:
+    raise SystemExit("offline server Steam context overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    rel = "game/server/gameinterface.cpp"
+    target = sdk / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    original = (root / "src" / rel).read_bytes()
+    target.write_bytes(original)
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=server_steam[0], text=True, check=True)
+    changed = target.read_bytes()
+    guard = b" && !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))"
+    assert changed.count(guard) == 2
+    assert changed.replace(b"#if !defined(_X360)" + guard, b"#ifndef _X360").replace(b"#if !defined(NO_STEAM)" + guard, b"#ifndef NO_STEAM") == original
+    assert b"CSteamAPIContext *steamapicontext = &s_SteamAPIContext;" in changed
+    assert b"CSteamGameServerAPIContext *steamgameserverapicontext = &s_SteamGameServerAPIContext;" in changed
+    assert b"IGameSystem::LevelShutdownPreClearSteamAPIContextAllSystems();" in changed
+    assert b"s_SteamGameServerAPIContext.Clear();" in changed
+    assert (backup / rel).read_bytes() == original
+    assert subprocess.run(command, input=server_steam[0], text=True, capture_output=True).returncode != 0
+    assert (backup / rel).read_bytes() == original
+print("Offline server Steam activation, context ownership and level shutdown preservation PASS")

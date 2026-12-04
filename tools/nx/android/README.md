@@ -272,3 +272,6 @@ d456574 all five workflows green, particle teardown import removed (client 15/se
 
 
 a77a0cb five workflows green; 1203/1203 TUs, client/server strict 13/13. Offline target guards only two Steam Cloud achievement sync blocks (local file persistence retained) and three Steam Timeline guard sites (optional reporting only). Exact real-source preflight and per-object import checks. Expected strict 12/12, CI pending; no shared engine service replacements or linker gate changes.
+
+
+3710d12 all five CI green, client/server strict 12/12. Offline Android ARM64 Hidden server skips Steam context initialization/activation stats while preserving zeroed context objects and shutdown lifecycle. Exact source preflight and server object import audit; expected server 6/client 12 strict. Online Steam integration excluded, engine-owned services unchanged, CI pending.
