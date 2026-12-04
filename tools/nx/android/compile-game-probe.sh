@@ -559,6 +559,63 @@ for rel, old, new, expected in (
     print(f"Applied offline VCR compatibility: {rel}")
 PY
 fi
+# Offline Steam HTML is not a usable browser on Switch. Apply its header
+# and implementation in ALL compile lanes, including support archives that
+# remove HIDDEN, so the locally built C++ class layout remains consistent.
+python3 - "$src" "$up/original" <<'PY'
+import pathlib, re, shutil, sys
+root, backup = map(pathlib.Path, sys.argv[1:])
+guard = "#if !(defined(__ANDROID__) && defined(__aarch64__))"
+def patch(rel, transform):
+    path = root / rel
+    raw = path.read_bytes()
+    nl = "\r\n" if b"\r\n" in raw else "\n"
+    original = raw.decode("latin-1").replace("\r\n", "\n")
+    def once(old, new, text):
+        if text.count(old) != 1:
+            raise SystemExit(f"{rel}: unexpected offline HTML anchor: {old[:100]!r}")
+        return text.replace(old, new, 1)
+    changed = transform(original, once)
+    if changed == original:
+        raise SystemExit(f"{rel}: offline HTML overlay did not change source")
+    saved = backup / rel
+    if not saved.exists():
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, saved)
+    path.write_bytes(changed.replace("\n", nl).encode("latin-1"))
+    print(f"Applied offline HTML compatibility: {rel}")
+def header(text, once):
+    pattern = r"^\tSTEAM_CALLBACK\( HTML, (\w+), (\w+), (\w+) \);$"
+    matches = list(re.finditer(pattern, text, re.M))
+    if len(matches) != 21 or guard in text:
+        raise SystemExit("unexpected offline HTML callback declarations")
+    old = "\n".join(m.group(0) for m in matches)
+    plain = "\n".join("\tvoid " + m.group(1) + "( " + m.group(2) + " *pCallback );" for m in matches)
+    text = once(old, guard + "\n" + old + "\n#else\n" + plain + "\n#endif", text)
+    old = "\tCCallResult< HTML, HTML_BrowserReady_t > m_SteamCallResultBrowserReady;"
+    return once(old, guard + "\n" + old + "\n#endif", text)
+def implementation(text, once):
+    old = "HTML::HTML(Panel *parent, const char *name, bool allowJavaScript, bool bPopupWindow) : Panel(parent, name), \nm_NeedsPaint( this, &HTML::BrowserNeedsPaint ),\nm_StartRequest( this, &HTML::BrowserStartRequest ),\nm_URLChanged( this, &HTML::BrowserURLChanged ),\nm_FinishedRequest( this, &HTML::BrowserFinishedRequest ),\nm_LinkInNewTab( this, &HTML::BrowserOpenNewTab ),\nm_ChangeTitle( this, &HTML::BrowserSetHTMLTitle ),\nm_NewWindow( this, &HTML::BrowserPopupHTMLWindow ),\nm_FileLoadDialog( this, &HTML::BrowserFileLoadDialog ),\nm_SearchResults( this, &HTML::BrowserSearchResults ),\nm_CloseBrowser( this, &HTML::BrowserClose ),\nm_HorizScroll( this, &HTML::BrowserHorizontalScrollBarSizeResponse ),\nm_VertScroll( this, &HTML::BrowserVerticalScrollBarSizeResponse ),\nm_LinkAtPosResp( this, &HTML::BrowserLinkAtPositionResponse ),\nm_JSAlert( this, &HTML::BrowserJSAlert ),\nm_JSConfirm( this, &HTML::BrowserJSConfirm ),\nm_CanGoBackForward( this, &HTML::BrowserCanGoBackandForward ),\nm_SetCursor( this, &HTML::BrowserSetCursor ),\nm_StatusText( this, &HTML::BrowserStatusText ),\nm_ShowTooltip( this, &HTML::BrowserShowToolTip ),\nm_UpdateTooltip( this, &HTML::BrowserUpdateToolTip ),\nm_HideTooltip( this, &HTML::BrowserHideToolTip )\n{"
+    prefix, rest = old.split(", \n", 1)
+    text = once(old, prefix + "\n" + guard + "\n,\n" + rest[:-2] + "\n#endif\n{", text)
+    old = "\tm_SteamAPIContext.Init();\n\tif ( m_SteamAPIContext.SteamHTMLSurface() )\n\t{\n\t\tm_SteamAPIContext.SteamHTMLSurface()->Init();\n\t\tSteamAPICall_t hSteamAPICall = m_SteamAPIContext.SteamHTMLSurface()->CreateBrowser( surface()->GetWebkitHTMLUserAgentString(), NULL );\n\t\tm_SteamCallResultBrowserReady.Set( hSteamAPICall, this, &HTML::OnBrowserReady );\n\t}\n\telse\n\t{\n\t\tWarning(\"Unable to access SteamHTMLSurface\");\n\t}"
+    text = once(old, guard + "\n" + old + "\n#else\n\tWarning(\"Steam HTML browser unavailable on Hidden-NX\\n\");\n#endif", text)
+    old = "void HTML::PostURL(const char *URL, const char *pchPostData, bool force)\n{"
+    text = once(old, old + "\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t// No browser will become ready; do not enqueue a request.\n\treturn;\n#endif", text)
+    for name in ("StopLoading", "Refresh"):
+        old = "bool HTML::" + name + "()\n{"
+        text = once(old, old + "\n#if defined(__ANDROID__) && defined(__aarch64__)\n\treturn false;\n#endif", text)
+    return text
+def motd(text, once):
+    old = "\tif ( ( bAllowUserToDisable && cl_disablehtmlmotd.GetBool() ) || !mode->IsHTMLInfoPanelAllowed() )"
+    new = "\tif ( ( bAllowUserToDisable && cl_disablehtmlmotd.GetBool() ) || !mode->IsHTMLInfoPanelAllowed()\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t\t|| !m_pHTMLMessage->SteamHTMLSurface()\n#endif\n\t)"
+    text = once(old, new, text)
+    old = "\t\t// User has disabled HTML TextWindows. Show the fallback as text only."
+    return once(old, old + "\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t\tm_pHTMLMessage->SetVisible( false );\n\t\tm_bShownURL = false;\n\t\tShowText( \"HTML content is unavailable in Hidden-NX.\" );\n#endif", text)
+patch("public/vgui_controls/HTML.h", header)
+patch("vgui2/vgui_controls/HTML.cpp", implementation)
+patch("game/client/game_controls/vguitextwindow.cpp", motd)
+PY
 # Apply only support-library fixes; all modified SDK sources are restored.
 if [[ "$coverage" == support ]]; then
   python3 "$root/tools/nx/android/support/overlay.py" "$src" "$up/original" "$side"
@@ -669,6 +726,14 @@ for unit in $units; do
      grep -q AArch64 "$out/$name.log"; then
     printf '%s\tPASS\n' "$unit" >> "$out/summary.tsv"
     "$bin/llvm-nm" -u "$out/objects/$name.o" > "$out/$name-undefined.txt"
+    if [[ "$side" == vgui_controls && "$unit" == vgui2/vgui_controls/HTML.cpp ]]; then
+      if grep -E '[[:space:]](SteamAPI_|SteamInternal_)' "$out/$name-undefined.txt"; then
+        echo "Unexpected offline HTML Steam import" >&2
+        failed=1
+      else
+        echo "Offline HTML browser import audit PASS"
+      fi
+    fi
     if [[ "$unit" == game/shared/achievementmgr.cpp ]]; then
       if grep -Eq "[[:space:]]SteamAPI_(RegisterCallback|UnregisterCallback)$" "$out/$name-undefined.txt"; then
         echo "Unexpected Steam achievement callback import" >&2

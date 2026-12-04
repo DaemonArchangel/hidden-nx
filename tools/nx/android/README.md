@@ -278,3 +278,6 @@ a77a0cb five workflows green; 1203/1203 TUs, client/server strict 13/13. Offline
 
 
 996c8b9 all five CI green, client strict 12/server 6. Isolate achievement stat callback members, construction and definitions on offline Android ARM64 Hidden. Preserve existing login-based achievement eligibility and local file operations. Composed Cloud/callback preflight and exact import audit. Expected server 4/client 12, CI pending. No linker gate changes.
+
+
+ce093c4 coverage green, server strict 4 (no Steam), client 12. Offline Android ARM64 HTML browser unavailable; guard callbacks and creation across all local compile lanes, plaintext MOTD fallback retained, no queued URL requests. Exact real-source preflight and support object import audit. Expected client 8/server 4, external UI ABI and runtime still unverified. CI pending.

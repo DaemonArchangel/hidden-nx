@@ -254,3 +254,31 @@ for side in ("client", "server"):
         for rel in rels[:2]:
             assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
 print("Offline achievement callbacks, local persistence, eligibility and composed backup PASS")
+
+# HTML declarations and implementation are patched in every Android lane.
+html = [code for cmd, code in blocks if "unexpected offline HTML callback declarations" in code]
+if len(html) != 1:
+    raise SystemExit("offline HTML overlay missing or duplicated")
+with tempfile.TemporaryDirectory() as directory:
+    sdk = pathlib.Path(directory) / "src"
+    backup = pathlib.Path(directory) / "original"
+    rels = ("public/vgui_controls/HTML.h", "vgui2/vgui_controls/HTML.cpp", "game/client/game_controls/vguitextwindow.cpp")
+    for rel in rels:
+        target = sdk / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((root / "src" / rel).read_bytes())
+    command = [sys.executable, "-", str(sdk), str(backup)]
+    subprocess.run(command, input=html[0], text=True, check=True)
+    header, source, motd = [(sdk / rel).read_bytes().replace(b"\r\n", b"\n") for rel in rels]
+    assert header.count(b"STEAM_CALLBACK( HTML,") == 21
+    assert len(re.findall(rb"^\tvoid Browser\w+\( HTML_\w+_t \*pCallback \);$", header, re.M)) == 21
+    assert b"m_HideTooltip( this, &HTML::BrowserHideToolTip )\n#endif\n{" in source
+    assert b"Steam HTML browser unavailable on Hidden-NX" in source
+    assert b"// No browser will become ready; do not enqueue a request." in source
+    assert b"|| !m_pHTMLMessage->SteamHTMLSurface()" in motd
+    assert b'ShowText( "HTML content is unavailable in Hidden-NX." );' in motd
+    assert b"ShowText( data );" in motd
+    for rel in rels:
+        assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
+    assert subprocess.run(command, input=html[0], text=True, capture_output=True).returncode != 0
+print("Offline HTML browser callback declarations, unavailable state and plaintext MOTD PASS")
