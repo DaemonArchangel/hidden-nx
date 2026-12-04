@@ -3,6 +3,7 @@
 #include "../../../../src/tier0/timestamplog_core_nx.h"
 #include "../../../../src/tier0/diagnostic_core_nx.h"
 #include "../../../../src/tier0/assertcontext_core_nx.h"
+#include "../../../../src/tier0/spewgroups_core_nx.h"
 #include <cstring>
 #include <cassert>
 #include <cstdio>
@@ -276,5 +277,39 @@ int main()
     notify.Set(nullptr);
     assert(!notify.Get());
     std::puts("assertion context isolation, consumption and callback publication PASS");
+    hidden_nx_spew::Groups groups;
+    assert(groups.Active("developer", 0));
+    assert(!groups.Active("developer", 1));
+    assert(groups.Activate("*", 2));
+    assert(groups.Active("unknown", 2));
+    assert(!groups.Active("unknown", 3));
+    char groupName[] = "DeVeLoPeR";
+    assert(groups.Activate(groupName, 1));
+    memset(groupName, 'X', sizeof(groupName) - 1);
+    assert(groups.Active("developer", 1));
+    assert(!groups.Active("DEVELOPER", 2));
+    assert(groups.Activate("DEVELOPER", 4));
+    assert(groups.Active("developer", 4));
+    assert(groups.Activate("*", -1));
+    assert(!groups.Active("unknown", 0));
+    assert(groups.Active("developer", 4));
+    assert(!groups.Activate(nullptr, 1));
+    assert(!groups.Activate("", 1));
+    std::vector<std::thread> spewThreads;
+    for (int i = 0; i < 4; ++i)
+        spewThreads.emplace_back([&, i] {
+            char name[32];
+            snprintf(name, sizeof(name), "worker-%d", i);
+            for (int j = 0; j < 1000; ++j)
+            {
+                assert(groups.Activate(name, j));
+                assert(groups.Active(name, j));
+                assert(!groups.Active(name, j + 1));
+                assert(groups.Active("developer", 4));
+            }
+        });
+    for (auto &thread : spewThreads)
+        thread.join();
+    std::puts("spew group wildcard, case folding, owned names and concurrency PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

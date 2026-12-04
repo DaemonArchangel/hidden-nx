@@ -164,3 +164,6 @@ fc25afa all five workflows green; timestamp log host and ARM64 compile checks pa
 
 
 05f0b8c five workflows green; early diagnostic host/ARM64 checks passed. Add thread-private _SpewInfo/_SpewMessage context, atomic assertion notify registration, command-line hush query and headless dialog policy preserving Hidden's fatal assertion branch. Fatal assertion logs via Error and aborts. Full general Spew dispatch and device debugger/minidump support remain outstanding; no gate changes. CI pending.
+
+
+efe21e1 all five workflows green; assertion host and ARM64 compile tests passed. Add real case-insensitive Spew group registry and developer/console/network/dynamic message overloads with wildcard default zero and synchronized updates. Console color stored as RGBA log tag metadata, not rendered; callback and engine-wide ownership remain outstanding. No linker gate changes. CI pending.
