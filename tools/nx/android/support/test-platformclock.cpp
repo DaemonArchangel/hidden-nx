@@ -1,5 +1,6 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
 #include "../../../../src/tier0/meminfo_core_nx.h"
+#include "../../../../src/tier0/cpuinfo_core_nx.h"
 #include "../../../../src/public/vtf/vtf_bounds_nx.h"
 #include "../../../../src/public/bitmap/resample_bounds_nx.h"
 #include "../../../../src/public/bitmap/tga_decode_nx.h"
@@ -92,6 +93,23 @@ int main()
         assert(memory.totalMb==4&&memory.availableMb==0);
     }
     std::puts("guest meminfo budget parsing, validation and failure preservation PASS");
+    {
+        hidden_nx_cpuinfo::CPU cpu{};
+        auto parse=[&](const char *s){return hidden_nx_cpuinfo::Parse(s,strlen(s),cpu);};
+        assert(parse("processor\t: 0\nmodel name\t: ARMv8 Processor rev 1 (v8l)\nCPU implementer\t: 0x41\nBogoMIPS\t: 38.40\n\nprocessor\t: 1\nmodel name\t: ARMv8 Processor rev 1 (v8l)\nCPU implementer\t: 0x41\n\nprocessor\t: 2\nmodel name\t: ARMv8 Processor rev 1 (v8l)\nCPU implementer\t: 0x41\nHardware\t: Nintendo Switch\n"));
+        assert(cpu.cores==3&&cpu.armImplementer&&!strcmp(cpu.model,"ARMv8 Processor rev 1 (v8l)"));
+        assert(parse("processor: 0\nprocessor: 2\nprocessor: 4\nprocessor: 6\nprocessor: 8\nprocessor: 10\nmodel name: ARMv8\nCPU implementer: 0x41\n"));
+        assert(cpu.cores==6);
+        assert(!parse("processor: 0\nprocessor: 0\nmodel name: ARMv8\n"));
+        assert(!parse("processor: 256\nmodel name: ARMv8\n"));
+        assert(!parse("processor: -1\nmodel name: ARMv8\n"));
+        assert(!parse("processor: 0\nmodel name: ARMv8\nmodel name: ARM\n"));
+        assert(!parse("processor: 0\nmodel name: ARMv8\nCPU implementer: 0x41\nCPU implementer: 0x42\n"));
+        assert(!parse("processor: 0\nmodel name: ARMv8"));
+        assert(!parse("model name: ARMv8\n"));
+        assert(cpu.cores==6&&cpu.armImplementer);
+    }
+    std::puts("guest CPU topology parsing, identity and failure preservation PASS");
     using namespace hidden_nx_fasttimer;
     constexpr uint64_t day = 86400ULL * 1000000000ULL;
     static_assert(Microseconds(day) == 86400000000ULL, "one day");

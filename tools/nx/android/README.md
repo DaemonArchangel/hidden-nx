@@ -245,3 +245,6 @@ d0eda54 all applicable workflows green; all nine VTF/bitmap/TGA units and host d
 
 
 687b8e9 all triggered workflows green; client strict 19, server strict 14, all five texture dependencies resolved. Add checked GetMemoryInformation guest budget provider using existing /proc/meminfo bridge, bounded parser and regression tests. Pinned synthetic values are not actual Horizon free RAM; virtual fields unknown (zero). Existing native imports only, no link gate changes. CI pending.
+
+
+8e17674 all applicable workflows green, client strict 18/server 14. Add GetCPUInformation using Hidden's ABI and checked guest /proc/cpuinfo parsing; three original Switch guest cores (six Switch 2), conservative one-core fallback, stable ARM identity, no fabricated x86 features or CPU speed. m_Speed=0 unknown; GetCPUFrequencyResults and consumers assuming positive speed need review before runtime. Existing native imports only, gate unchanged. CI pending.

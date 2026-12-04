@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include "processstatus_core_nx.h"
 #include "meminfo_core_nx.h"
+#include "cpuinfo_core_nx.h"
 
 static_assert(sizeof(ThreadId_t) == sizeof(pthread_t), "wrapper thread handle ABI");
 
@@ -161,4 +162,59 @@ bool GetMemoryInformation(MemoryInformation *out)
     result.m_nPhysicalRamMbAvailable=info.availableMb;
     *out=result;
     return true;
+}
+
+// Immutable per-module guest CPU description. The pinned wrapper stages
+// /proc/cpuinfo before guest startup and advertises non-SMT ARM cores.
+// No live CPU frequency is available from this ABI (m_Speed remains 0).
+namespace
+{
+struct GuestCPUInfo
+{
+    CPUInformation info;
+    char vendor[16];
+    char brand[96];
+    GuestCPUInfo()
+    {
+        char data[8192];
+        size_t used=0;
+        bool complete=false;
+        const int fd=open("/proc/cpuinfo",O_RDONLY);
+        if(fd>=0) {
+            while(used<sizeof(data)) {
+                const ssize_t count=read(fd,data+used,sizeof(data)-used);
+                if(count<0) {
+                    if(errno==EINTR) continue;
+                    break;
+                }
+                if(!count) { complete=true; break; }
+                used+=static_cast<size_t>(count);
+            }
+            close(fd);
+        }
+        hidden_nx_cpuinfo::CPU cpu{};
+        const bool valid=complete&&hidden_nx_cpuinfo::Parse(data,used,cpu);
+        const char *v=valid&&cpu.armImplementer?"ARM":"ARM64";
+        const char *b=valid?cpu.model:"ARM64 (guest topology unavailable)";
+        size_t i=0;
+        for(;v[i]&&i+1<sizeof(vendor);++i) vendor[i]=v[i];
+        vendor[i]=0;
+        i=0;
+        for(;b[i]&&i+1<sizeof(brand);++i) brand[i]=b[i];
+        brand[i]=0;
+        info.m_Size=sizeof(info);
+        info.m_nLogicalProcessors=valid?cpu.cores:1;
+        // The supported Tegra guest topology has one hardware thread per core.
+        info.m_nPhysicalProcessors=info.m_nLogicalProcessors;
+        info.m_szProcessorID=vendor;
+        info.m_szProcessorBrand=brand;
+        // All x86 CPUID, RDTSC and ISA feature flags remain false.
+        // ARM64 SIMD is selected by the compile-time compatibility overlay.
+    }
+};
+}
+const CPUInformation *GetCPUInformation()
+{
+    static GuestCPUInfo cpu;
+    return &cpu.info;
 }
