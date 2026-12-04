@@ -1,0 +1,2 @@
+public/dmxloader/dmxelement.h
+public/dmxloader/dmxattribute.h

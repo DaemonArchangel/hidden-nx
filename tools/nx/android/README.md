@@ -191,3 +191,6 @@ Standalone report 47349602955 verified client raw 213/strict 75, server raw 163/
 
 
 Failed coverage report 47372441079 identified sole regression __aarch64_ldadd8_relax; client raw 212/strict 73, server raw 163/strict 27. Compile ARM64 Tier1 uniqueid.cpp with -mno-outline-atomics and reject any outlined atomic import in its object; retain real atomic semantics on Tegra X1. No dependency gate changes. CI pending.
+
+
+dd57b95 atomic import audit and all triggered workflows green; verified client raw 211/strict 73, server raw 163/strict 27. Begin pinned particle core compile candidate (particles.cpp and addbuiltin_ops.cpp) against Hidden layout, preserve newer control-point defaults and initialize active CP. Exact donor/private headers and source hashes enforced; no game archive admission until compile/import review. Sheet and sorting adaptations remain outstanding. CI pending.
