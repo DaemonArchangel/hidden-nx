@@ -114,6 +114,65 @@ int main()
         });
     for (auto &thread : calendarThreads)
         thread.join();
+    // Cross-check the actual portable UTC implementation against glibc.
+    // Test normalized and deliberately out-of-range fields, independently
+    // of the non-UTC timezone configured above.
+    unsigned cases = 0;
+    for (int year : {-400, -1, 0, 69, 70, 100, 138, 200, 500, 10000})
+        for (int month : {-25, -1, 0, 1, 11, 12, 25})
+            for (int day : {-40, 0, 1, 28, 29, 31, 60})
+                for (int hour : {-49, 0, 23, 48})
+                    for (int second : {-61, 0, 60, 121})
+                    {
+                        struct tm input = {};
+                        input.tm_year = year;
+                        input.tm_mon = month;
+                        input.tm_mday = day;
+                        input.tm_hour = hour;
+                        input.tm_min = 90;
+                        input.tm_sec = second;
+                        input.tm_isdst = 1;
+                        struct tm expected = input;
+                        errno = 0;
+                        const time_t reference = timegm(&expected);
+                        assert(errno == 0);
+                        errno = 0;
+                        assert(UTCToEpoch(&input) == reference && errno == 0);
+                        assert(input.tm_year == expected.tm_year &&
+                               input.tm_mon == expected.tm_mon &&
+                               input.tm_mday == expected.tm_mday &&
+                               input.tm_hour == expected.tm_hour &&
+                               input.tm_min == expected.tm_min &&
+                               input.tm_sec == expected.tm_sec &&
+                               input.tm_wday == expected.tm_wday &&
+                               input.tm_yday == expected.tm_yday &&
+                               input.tm_isdst == 0);
+                        ++cases;
+                    }
+    struct tm minusOne = {};
+    minusOne.tm_year = 70;
+    minusOne.tm_mon = 0;
+    minusOne.tm_mday = 1;
+    minusOne.tm_sec = -1;
+    errno = 0;
+    assert(UTCToEpoch(&minusOne) == time_t(-1) && errno == 0);
+    assert(minusOne.tm_year == 69 && minusOne.tm_mon == 11 && minusOne.tm_mday == 31);
+    for (int extreme : {INT_MIN, INT_MAX})
+    {
+        struct tm overflow = {};
+        overflow.tm_year = extreme;
+        overflow.tm_mon = extreme;
+        overflow.tm_mday = extreme;
+        overflow.tm_hour = extreme;
+        overflow.tm_min = extreme;
+        overflow.tm_sec = extreme;
+        errno = 0;
+        assert(UTCToEpoch(&overflow) == time_t(-1) && errno == EOVERFLOW);
+        assert(overflow.tm_year == extreme && overflow.tm_mon == extreme);
+    }
+    errno = 0;
+    assert(UTCToEpoch(nullptr) == time_t(-1) && errno == EINVAL);
+    std::printf("platform calendar UTC normalization: %u libc comparison cases PASS\n", cases);
     std::puts("platform calendar UTC, local time, bounded ctime and concurrency PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }

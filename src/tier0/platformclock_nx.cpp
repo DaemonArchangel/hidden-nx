@@ -80,3 +80,8 @@ char *Plat_ctime(const time_t *value, char *buffer, size_t capacity)
 {
     return hidden_nx_calendar::LocalTimeString(value, buffer, capacity);
 }
+
+time_t Plat_timegm(struct tm *value)
+{
+    return hidden_nx_calendar::UTCToEpoch(value);
+}

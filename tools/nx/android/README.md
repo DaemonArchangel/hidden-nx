@@ -152,3 +152,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 2b6a104 all five workflows green, timing/report preflight and VProf exact import audit passed. Implement thread-safe Plat_localtime/Plat_gmtime and bounded Plat_ctime, explicitly review gmtime_r/localtime_r pinned wrapper providers; strict blocker inventory and raw ceilings unchanged. Host calendar regression added. Plat_timegm and device timezone/extension validation remain outstanding. CI pending.
+
+
+d5b3af3 five workflows green, calendar host regression passed. Add timezone-independent Plat_timegm with full Gregorian normalization and 64-bit arithmetic, compared against host libc on 7,840 cases plus overflow and -1 handling. No wrapper timegm_fake dependency; existing raw review and strict gates unchanged. CI pending.
