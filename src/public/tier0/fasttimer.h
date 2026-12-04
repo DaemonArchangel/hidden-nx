@@ -17,6 +17,9 @@
 
 #include <assert.h>
 #include "tier0/platform.h"
+#if defined(__ANDROID__) && defined(__aarch64__)
+#include "tier0/fasttimer_units_nx.h"
+#endif
 
 PLATFORM_INTERFACE uint64 g_ClockSpeed;
 #if defined( _X360 ) && defined( _CERT )
@@ -317,12 +320,20 @@ inline uint64 CCycleCount::GetLongCycles() const
 
 inline unsigned long CCycleCount::GetMicroseconds() const
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+	return (unsigned long)hidden_nx_fasttimer::Microseconds(m_Int64);
+#else
 	return (unsigned long)((m_Int64 * 1000000) / g_ClockSpeed);
+#endif
 }
 
 inline uint64 CCycleCount::GetUlMicroseconds() const
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+	return hidden_nx_fasttimer::Microseconds(m_Int64);
+#else
 	return ((m_Int64 * 1000000) / g_ClockSpeed);
+#endif
 }
 
 
@@ -334,13 +345,21 @@ inline double CCycleCount::GetMicrosecondsF() const
 
 inline void	CCycleCount::SetMicroseconds( unsigned long nMicroseconds )
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+	m_Int64 = hidden_nx_fasttimer::FromMicroseconds(nMicroseconds);
+#else
 	m_Int64 = ((uint64)nMicroseconds * g_ClockSpeed) / 1000000;
+#endif
 }
 
 
 inline unsigned long CCycleCount::GetMilliseconds() const
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+	return (unsigned long)hidden_nx_fasttimer::Milliseconds(m_Int64);
+#else
 	return (unsigned long)((m_Int64 * 1000) / g_ClockSpeed);
+#endif
 }
 
 

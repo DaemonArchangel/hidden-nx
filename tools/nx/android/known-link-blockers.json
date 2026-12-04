@@ -323,6 +323,7 @@
         "__dynamic_cast",
         "__errno",
         "__gxx_personality_v0",
+        "_exit",
         "abort",
         "acosf",
         "asctime",
@@ -333,6 +334,7 @@
         "atoi",
         "chdir",
         "clock_gettime",
+        "close",
         "cos",
         "cosf",
         "dlclose",
@@ -365,6 +367,7 @@
         "memmove",
         "memset",
         "nanosleep",
+        "open",
         "pow",
         "powf",
         "printf",
@@ -389,6 +392,7 @@
         "pthread_setspecific",
         "qsort",
         "raise",
+        "read",
         "s_pRandomFloats",
         "sched_yield",
         "sin",
@@ -674,6 +678,7 @@
         "__dynamic_cast",
         "__errno",
         "__gxx_personality_v0",
+        "_exit",
         "abort",
         "acosf",
         "asctime",
@@ -685,6 +690,7 @@
         "atoi",
         "chdir",
         "clock_gettime",
+        "close",
         "cos",
         "cosf",
         "dlclose",
@@ -718,6 +724,7 @@
         "memmove",
         "memset",
         "nanosleep",
+        "open",
         "pow",
         "powf",
         "printf",
@@ -742,6 +749,7 @@
         "pthread_setspecific",
         "qsort",
         "raise",
+        "read",
         "realloc",
         "sched_yield",
         "sin",
@@ -857,5 +865,17 @@
       "fmod"
     ],
     "evidence": "Combined particle candidate imports fmod; pinned NaGaa95/css_nx source/imports.c explicitly maps { \"fmod\", (uintptr_t)&fmod }. Already reviewed on server. Exact client raw admission only; no strict blocker or ceiling change. pthread_once removed in favor of existing C++ guarded static initialization."
+  },
+  "process_host_review": {
+    "source_commit": "27e7d60831e564b8ea9ce28a4fe610df3456ada4",
+    "report_job": 145239365821,
+    "wrapper_commit": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "reviewed_raw": [
+      "open",
+      "read",
+      "close",
+      "_exit"
+    ],
+    "evidence": "Pinned source/imports.c maps open to open_fake, read to read, close to close_fake and _exit to exit. libc_shim.c proc_redirect maps staged /proc/self/status to synthetic status with TracerPid 0; no native debugger detection. _exit wrapper may run cleanup. Both modules extract platformclock. No new strict exceptions or ceilings."
   }
 }

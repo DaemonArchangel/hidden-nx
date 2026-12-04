@@ -1,4 +1,6 @@
 #include "../../../../src/tier0/platformclock_core_nx.h"
+#include "../../../../src/tier0/processstatus_core_nx.h"
+#include "../../../../src/public/tier0/fasttimer_units_nx.h"
 #include "../../../../src/tier0/platformcalendar_core_nx.h"
 #include "../../../../src/tier0/timestamplog_core_nx.h"
 #include "../../../../src/tier0/diagnostic_core_nx.h"
@@ -55,6 +57,31 @@ int main()
     assert(SleepMilliseconds(12));
     assert(MonotonicNanoseconds() - sleepStart >= 12000000ULL);
     std::puts("ThreadSleep zero-yield and monotonic elapsed sleep PASS");
+    using hidden_nx_process::TraceStatus;
+    auto trace = [](const char *s) { return hidden_nx_process::ParseTraceStatus(s, strlen(s)); };
+    assert(trace("Name:\tcs_linux\nTracerPid:\t0\n") == TraceStatus::Untraced);
+    assert(trace("TracerPid:\t1234\n") == TraceStatus::Traced);
+    assert(trace("TracerPid: 000000000000000000000001\n") == TraceStatus::Traced);
+    assert(trace("TracerPid: 0\nTracerPid: 1\n") == TraceStatus::Unknown);
+    assert(trace("TracerPid: -1\n") == TraceStatus::Unknown);
+    assert(trace("TracerPid: 1x\n") == TraceStatus::Unknown);
+    assert(trace("TracerPid: 1") == TraceStatus::Unknown);
+    assert(trace("NotTracerPid: 1\n") == TraceStatus::Unknown);
+    assert(trace("Name: none\n") == TraceStatus::Unknown);
+    assert(hidden_nx_process::ParseTraceStatus(nullptr, 0) == TraceStatus::Unknown);
+    std::puts("guest process trace status bounded parser PASS");
+    using namespace hidden_nx_fasttimer;
+    constexpr uint64_t day = 86400ULL * 1000000000ULL;
+    static_assert(Microseconds(day) == 86400000000ULL, "one day");
+    static_assert(Milliseconds(day*365) == 31536000000ULL, "one year");
+    static_assert(FromMicroseconds(UINT64_MAX) == UINT64_MAX, "saturation");
+    assert(Microseconds(UINT64_MAX) == UINT64_MAX/1000);
+    assert(Milliseconds(UINT64_MAX) == UINT64_MAX/1000000);
+    assert(FromMicroseconds(UINT64_MAX/1000) == UINT64_MAX/1000*1000);
+    assert(FromMicroseconds(UINT64_MAX/1000+1) == UINT64_MAX);
+    for (uint64_t us : {0ULL, 1ULL, 1000ULL, 86400000000ULL, 31536000000000ULL})
+        assert(Microseconds(FromMicroseconds(us)) == us);
+    std::puts("fasttimer nanosecond conversion long duration and saturation PASS");
     Clock real(now - 2000000000ULL);
     assert(real.Seconds() >= 2.0);
     assert(real.Milliseconds() >= 2000);

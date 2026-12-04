@@ -215,3 +215,6 @@ d332524 four workflows green; all eight particle units and six registration defi
 
 
 e3af918 all applicable workflows green, verified client raw 164/strict 26, server raw 163/strict 27. SWDS candidate compiled all ten units. Guard server particle initialization from renderer/shadow-material dependencies, force sheets disabled, use real filesystem and optional hardware-config fallback. Admit SWDS particle and DMX archives together to server link audit; keep exact regression gates unchanged. Runtime behavior unverified. CI pending.
+
+
+27e7d60 all triggered workflows green; client raw 164/strict 26, server raw 151/strict 15. Implement guest process status parsing and real process termination via pinned wrapper mappings, explicitly guest-visible synthetic TracerPid rather than Horizon debugger state; _exit maps to exit. Exact raw review only. Fix ARM64 nanosecond conversion overflow and add host tests. Runtime shutdown unverified; CI pending.

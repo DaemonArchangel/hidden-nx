@@ -10,6 +10,9 @@
 #include "platformcalendar_core_nx.h"
 #include <stddef.h>
 #include <pthread.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include "processstatus_core_nx.h"
 
 static_assert(sizeof(ThreadId_t) == sizeof(pthread_t), "wrapper thread handle ABI");
 
@@ -90,4 +93,38 @@ char *Plat_ctime(const time_t *value, char *buffer, size_t capacity)
 time_t Plat_timegm(struct tm *value)
 {
     return hidden_nx_calendar::UTCToEpoch(value);
+}
+
+// The pinned wrapper stages synthetic Linux /proc/self/status with TracerPid=0.
+// This reports guest-visible status only; unknown status never triggers a trap.
+bool Plat_IsInDebugSession()
+{
+    char data[4096];
+    int fd = open("/proc/self/status", O_RDONLY);
+    if (fd < 0)
+        return false;
+    size_t used = 0;
+    bool valid = true;
+    while (used < sizeof(data))
+    {
+        const ssize_t count = read(fd, data + used, sizeof(data) - used);
+        if (count < 0)
+        {
+            if (errno == EINTR) continue;
+            valid = false;
+            break;
+        }
+        if (!count) break;
+        used += static_cast<size_t>(count);
+    }
+    close(fd);
+    return valid && hidden_nx_process::ParseTraceStatus(data, used) ==
+        hidden_nx_process::TraceStatus::Traced;
+}
+
+void Plat_ExitProcess(int code)
+{
+    // Source's POSIX contract terminates the process with the supplied status.
+    // The pinned Horizon wrapper maps _exit to newlib exit (cleanup may run).
+    _exit(code);
 }
