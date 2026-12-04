@@ -137,3 +137,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 467cafd all five workflows green; scratch ASan/UBSan regression and 1203/1203 game objects verified. Add donor_vprof as compile-only candidate with exact pinned source/PCH and reviewed header contracts, expected profiling definition checks and demangled unresolved provider report. Hidden's 64-bit target-thread layout retained. No game-link admission until provider audit; 21 previous SDK lanes remain, 22nd pending. No gate changes or runnable payload.
+
+
+51c7005 VProf real definitions verified, all 22 SDK compile lanes green. Add Android-only legacy hardware counter capability guard, CL2Cache lifecycle provider (direct unsupported sampling aborts), donor-compatible false-returning vtune; software profiling stays enabled. VProf-only exception-free compile and combined relocatable import audit pending. Still excluded from game link pending C++ runtime and lifecycle review.

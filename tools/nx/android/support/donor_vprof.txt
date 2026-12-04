@@ -1,1 +1,2 @@
 tier0/vprof.cpp
+tier0/vprof_platform_nx.cpp

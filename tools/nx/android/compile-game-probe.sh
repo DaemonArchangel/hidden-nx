@@ -17,7 +17,7 @@ cp "$ANDROID_NDK_HOME/source.properties" "$out/ndk-version.txt"
 up="$(mktemp -d)"
 header="$src/public/mathlib/ssemath.h"
 cp "$header" "$up/ssemath.original"
-for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/saverestoretypes.h game/shared/hl2mp/weapon_physcannon.h; do
+for rel in public/mathlib/vector.h public/mathlib/mathlib.h public/tier0/platform.h public/tier0/vprof.h public/saverestoretypes.h game/shared/hl2mp/weapon_physcannon.h; do
   mkdir -p "$up/original/$(dirname "$rel")"
   cp "$src/$rel" "$up/original/$rel"
 done
@@ -77,7 +77,7 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
   fi
   : > "$out/donor-source-sha256.txt"
   while IFS= read -r rel; do
-    if [[ "$side" == donor_tier2 && "$rel" == public/materialsystem/MaterialSystemUtil.cpp ]]; then
+    if [[ "$side" == donor_tier2 && "$rel" == public/materialsystem/MaterialSystemUtil.cpp ]] || [[ "$side" == donor_vprof && "$rel" == tier0/vprof_platform_nx.cpp ]]; then
       # Explicit local exception: preserve Hidden's existing implementation.
       test -f "$src/$rel" || { echo "Missing required local source: $rel"; exit 1; }
       printf 'local %s %s\n' "$(git hash-object "$src/$rel")" "$rel" >> "$out/donor-source-sha256.txt"
@@ -138,6 +138,24 @@ for rel, before, after in [["public/mathlib/vector.h","#ifndef _X360\n// For MMX
         raise SystemExit(f"{rel}: unexpected architecture anchor")
     path.write_text(text.replace(before, after))
     print(f"Applied ARM64 compatibility: {rel}")
+PY
+# ARM64 has no supported Pentium 4 performance event backend. Preserve
+# the class layout and software timing, but never enable unsupported PME.
+python3 - "$src/public/tier0/vprof.h" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+before = "bool UsePME( void )\t\t\t\t\t\t{ return ( m_bPMEInit && m_bPMEEnabled ); }"
+after = """bool UsePME( void ) {
+#if defined(__ANDROID__) && defined(__aarch64__)
+        return false; // unsupported hardware counters, not a measurement
+#else
+        return ( m_bPMEInit && m_bPMEEnabled );
+#endif
+    }"""
+if text.count(before) != 1:
+    raise SystemExit("unexpected VProf hardware availability anchor")
+path.write_text(text.replace(before, after))
 PY
 python3 - "$src/public/saverestoretypes.h" <<'PY'
 import pathlib, sys
@@ -267,6 +285,8 @@ tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones
   done
   set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$root/tools/nx/android/support" -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
   if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
+  # Isolate exception-free profiler candidate; do not change game-wide flags.
+  if [[ "$side" == donor_vprof ]]; then set -- "$@" -fno-exceptions; fi
   if [[ "$side" == jigglebones_client ]]; then
     # Preserve the existing client debug controls as well as real simulation.
     set -- "$@" -DCLIENT_DLL -DHL2_CLIENT_DLL -DNO_STRING_T -I"$src/game/client" -I"$src/game/client/hl2" -I"$src/game/client/hl2mp"
@@ -323,7 +343,7 @@ for unit in $units; do
   fi
   source="$src/$unit"
   if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
-    if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]]; then
+    if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]]; then
       source="$up/engine/$unit"
     fi
   fi
@@ -355,8 +375,18 @@ if [[ "$coverage" == support && "$failed" == 0 ]]; then
     for name in 'g_VProfCurrentProfile' 'CVProfNode::EnterScope()' 'CVProfNode::ExitScope()' 'CVProfNode::GetSubNode(char const*, int, char const*, int)' 'CVProfile::OutputReport(int, char const*, int)' 'CVProfile::FindOrCreateCounter(char const*, CounterGroup_t)'; do
       grep -Fq "$name" "$out/vprof-definitions-demangled.txt"
     done
-    echo "VProf real profiling definitions present; compile candidate only"
-    cat "$out/vprof-references-demangled.txt"
+    "$bin/ld.lld" -r --error-limit=0 -o "$up/vprof-combined.o" "$out/objects/"*.o
+    "$bin/llvm-nm" --undefined-only --demangle "$up/vprof-combined.o" > "$out/vprof-combined-references.txt"
+    if grep -E 'CL2Cache::|[[:space:]]vtune
+  fi
+fi
+exit "$failed"
+ "$out/vprof-combined-references.txt"; then
+      echo "VProf platform provider resolution failed" >&2
+      exit 1
+    fi
+    echo "VProf real profiling definitions and platform providers present; compile candidate only"
+    cat "$out/vprof-combined-references.txt"
   fi
 fi
 exit "$failed"
