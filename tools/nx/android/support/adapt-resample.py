@@ -8,7 +8,7 @@ def replace(old,new):
     if data.count(old)!=1:
         raise SystemExit("unexpected resampler anchor: "+repr(old))
     data=data.replace(old,new)
-replace(b'#include "bitmap/imageformat.h"',b'#include "bitmap/imageformat.h"\n#include "bitmap/resample_bounds_nx.h"\n#include <memory>\n#include <new>')
+replace(b'#include "bitmap/imageformat.h"',b'#include "bitmap/imageformat.h"\n#include "bitmap/resample_bounds_nx.h"\n#include <memory>\n#include <stdlib.h>')
 replace(b'''	static unsigned char gamma[256];
 	static float lastSrcGamma = -1;
 	static float lastDstGamma = -1;
@@ -32,8 +32,8 @@ replace(b'''	static float gammaToLinear[256];
 replace(b'''	float* pTempMemory = 0;
 	float* pTempInvMemory = 0;
 	static float* kernelCache[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	static float* pInvKernelCache[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };''',b'''	std::unique_ptr<float[]> tempMemory;
-	std::unique_ptr<float[]> tempInvMemory;''')
+	static float* pInvKernelCache[10] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };''',b'''	std::unique_ptr<float, decltype(&free)> tempMemory(nullptr, &free);
+	std::unique_ptr<float, decltype(&free)> tempInvMemory(nullptr, &free);''')
 start=b'\t\t// Cache the filter (2d kernels only)....'
 end=b'\n\t}\n\telse\n\t{\n\t\t// Compute a kernel...'
 if data.count(start)!=1:
@@ -44,8 +44,8 @@ data=data[:i]+b'''        // Per-call scratch: no persistent large cache or conc
         if (!hidden_nx_resample::KernelSize(kernel.m_nWidth, kernel.m_nHeight, kernel.m_nDepth))
             return false;
         const size_t count = size_t(kernel.m_nWidth)*kernel.m_nHeight*kernel.m_nDepth;
-        tempMemory.reset(new(std::nothrow) float[count]);
-        tempInvMemory.reset(new(std::nothrow) float[count]);
+        tempMemory.reset(static_cast<float *>(malloc(count*sizeof(float))));
+        tempInvMemory.reset(static_cast<float *>(malloc(count*sizeof(float))));
         if (!tempMemory || !tempInvMemory)
             return false;
         GenerateNiceFilter(wratio, hratio, dratio, kernel.m_nDiameter, tempMemory.get(), tempInvMemory.get());

@@ -1,1 +1,2 @@
 public/nvtc.h
+public/ATI_Compress.h

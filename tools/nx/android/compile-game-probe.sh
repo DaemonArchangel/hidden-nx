@@ -56,7 +56,7 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     elif [[ "$side" == donor_particles_core || "$side" == donor_particles_server ]]; then
       printf '/public/particles/particles.h\n/particles/psheet.h\n/particles/random_floats.h\n/particles/particles_internal.h\n'
     elif [[ "$side" == donor_vtf ]]; then
-      printf '/public/vtf/vtf.h\n/public/bitmap/imageformat.h\n/public/tier0/vprof_telemetry.h\n/public/mathlib/compressed_vector.h\n/vtf/cvtf.h\n/vtf/s3tc_decode.h\n'
+      printf '/public/vtf/vtf.h\n/public/bitmap/imageformat.h\n/public/tier0/vprof_telemetry.h\n/public/mathlib/compressed_vector.h\n/public/bitmap/float_bm.h\n/vtf/cvtf.h\n/vtf/s3tc_decode.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -140,6 +140,21 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/vtf/s3tc_decode.h")" = 5cee891978a259e9859c70c3e6883154bc2b3cc7
     test "$(git hash-object "$up/engine/bitmap/resample.cpp")" = e27885c9e613c17d6dc8b0c21f5825a5d36ab749
     test "$(git hash-object "$up/engine/bitmap/ImageByteSwap.cpp")" = 44fc5fa662727289b3f45ad5a39fd0e0e6e67e05
+    test "$(git hash-object "$up/engine/bitmap/colorconversion.cpp")" = 72325520d6fdb9369a3cfeef9650db1d83173383
+    test "$(git hash-object "$up/engine/bitmap/float_bm.cpp")" = f10264ec39c94dbcabfc2e3778257497d6d274e8
+    test "$(git hash-object "$up/engine/bitmap/float_bm2.cpp")" = 2e113c71733766575623aa190a2e984f23fab927
+    test "$(git hash-object "$src/public/bitmap/float_bm.h")" = f191a0943cac7d248a9286ca2b93cfac1c36af60
+    test "$(git hash-object "$up/engine/public/bitmap/float_bm.h")" = ec538b0c11eb9936d7a6864d890c7bc8594a2318
+    # Independently reviewed third-party revision, not a floating submodule checkout.
+    mkdir -p "$up/thirdparty"
+    git -C "$up/thirdparty" init
+    git -C "$up/thirdparty" remote add origin https://github.com/nillerusr/source-thirdparty.git
+    git -C "$up/thirdparty" sparse-checkout set --no-cone /stb/stb_dxt.h
+    git -C "$up/thirdparty" fetch --depth=1 --filter=blob:none origin 3b2f5275072a0acdbac410f14f750b690b9b4c13
+    git -C "$up/thirdparty" checkout --detach FETCH_HEAD
+    test "$(git -C "$up/thirdparty" rev-parse HEAD)" = 3b2f5275072a0acdbac410f14f750b690b9b4c13
+    test "$(git hash-object "$up/thirdparty/stb/stb_dxt.h")" = 2fa84fa3d1835069e602b518904b7b2d91b7c492
+    sha256sum "$up/thirdparty/stb/stb_dxt.h" > "$out/stb-dxt-sha256.txt"
     python3 "$root/tools/nx/android/support/adapt-resample.py" "$up/engine/bitmap/resample.cpp"
     sha256sum "$up/engine/bitmap/resample.cpp" > "$out/adapted-resample-sha256.txt"
     test "$(git hash-object "$src/public/mathlib/compressed_vector.h")" = ad2f95d1de8adfde10047fb15fb120e7f5da2bf1
@@ -355,6 +370,7 @@ tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones
   set -- "${args[@]}" -DTIER1_STATIC_LIB=1 -I"$root/tools/nx/android/support" -I"$src" -I"$src/mathlib" -I"$src/public/mathlib" -I"$src/thirdparty" -I"$src/vgui2/include" -I"$src/vgui2/controls"
   if [[ "$side" == mathlib ]]; then set -- "$@" -DMATHLIB_LIB=1; fi
   if [[ "$side" == donor_dmx ]]; then set -- "$@" -DDMXLOADER_LIB=1; fi
+  if [[ "$side" == donor_vtf ]]; then set -- "$@" -I"$up/thirdparty/stb"; fi
   if [[ "$side" == donor_particles_server ]]; then set -- "$@" -DSWDS; fi
   # Isolate exception-free profiler candidate; do not change game-wide flags.
   if [[ "$side" == donor_vprof ]]; then set -- "$@" -fno-exceptions; fi
@@ -481,7 +497,7 @@ PY
     cat "$out/vprof-combined-references.txt"
   elif [[ "$side" == donor_vtf ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vtf-definitions-demangled.txt"
-    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)'; do
+    for name in 'CreateVTFTexture()' 'DestroyVTFTexture(IVTFTexture*)' 'CVTFTexture::Unserialize(' 'ImageLoader::ResampleRGBA32323232F(ImageLoader::ResampleInfo_t const&)' 'ImageLoader::PreConvertSwapImageData(' 'ImageLoader::PostConvertSwapImageData(' 'ImageLoader::IsFormatValidForConversion(ImageFormat)' 'ImageLoader::ConvertImageFormat(' 'ImageLoader::RotateImage180(' 'ImageLoader::RotateImageLeft(' 'ImageLoader::FlipImageVertically(' 'ImageLoader::FlipImageHorizontally(' 'ImageLoader::NormalizeNormalMapRGBA8888(' 'FloatBitMap_t::CompressTo8Bits(float)'; do
       grep -Fq "$name" "$out/vtf-definitions-demangled.txt"
     done
     "$bin/ld.lld" -r --error-limit=0 -o "$up/vtf-combined.o" "$out/objects/"*.o
@@ -491,7 +507,11 @@ PY
       echo "Unresolved float RGBA resampling provider" >&2
       exit 1
     fi
-    echo "VTF factory, destructor, deserializer and RGBA float resampler definitions present; compile-only candidate"
+    if grep -E 'ImageLoader::(ConvertImageFormat|RotateImage180|RotateImageLeft|FlipImageVertically|FlipImageHorizontally|NormalizeNormalMapRGBA8888)\(|FloatBitMap_t::(CompressTo8Bits|~FloatBitMap_t)\(|std::nothrow' "$out/vtf-combined-references.txt"; then
+      echo "Unresolved bitmap provider or unsupported nothrow import" >&2
+      exit 1
+    fi
+    echo "VTF and bitmap conversion providers present; compile-only candidate"
     cat "$out/vtf-combined-references.txt"
   elif [[ "$side" == donor_dmx ]]; then
     "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/dmx-definitions-demangled.txt"

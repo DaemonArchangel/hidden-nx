@@ -230,3 +230,6 @@ ee5353b all triggered workflows green; VTF factory/deserializer/float resampler 
 
 
 5df7047 all applicable workflows green, VTF layout/bounds verified. Add pinned ImageByteSwap.cpp and required symbol checks, adapt resampler scratch ownership, gamma tables and bounded allocation arithmetic; fix inverse-filter leak, reject unsupported HDR volume inputs. Per-call filter construction is a correctness baseline, performance and actual texture outputs unverified. Color conversion/stb dependency and game-link admission outstanding. No gate changes.
+
+
+4909fcf all applicable workflows green; resampler bounds and byte-swap provider verified. Add real colorconversion.cpp, float_bm.cpp and float_bm2.cpp to VTF compile candidate, pin independently reviewed source-thirdparty/stb_dxt.h revision and blob, preserve Hidden headers. Replace unsupported nothrow scratch imports with RAII malloc/free. Require actual conversion/flip/rotation/normalization/HDR definitions. Compile-only; extra tool dependencies and texture correctness require review. Gates unchanged.
