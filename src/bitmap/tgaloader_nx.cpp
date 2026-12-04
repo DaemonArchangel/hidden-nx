@@ -57,6 +57,18 @@ bool DecodeRGBA(const unsigned char *p,size_t n,Bytes &rgba,hidden_nx_tga::Heade
     rgba=Allocate(count);
     return rgba && hidden_nx_tga::Decode(p,n,rgba.get(),count,used);
 }
+bool LoadPixels(const unsigned char *data,size_t size,CUtlMemory<unsigned char> &output,int &w,int &h,size_t &used)
+{
+    Bytes rgba(nullptr,&free);
+    hidden_nx_tga::Header header{};
+    if (!DecodeRGBA(data,size,rgba,header,used)) return false;
+    const int bytes=int(size_t(header.width)*header.height*4);
+    output.EnsureCapacity(bytes);
+    if (!output.Base()||output.NumAllocated()<bytes) return false;
+    memcpy(output.Base(),rgba.get(),bytes);
+    w=header.width; h=header.height;
+    return true;
+}
 }
 int TGAHeaderSize() { return 18; }
 bool GetInfo(CUtlBuffer &buf,int *w,int *h,ImageFormat *fmt,float *gamma)
@@ -72,33 +84,32 @@ bool GetInfo(const char *name,int *w,int *h,ImageFormat *fmt,float *gamma)
 }
 bool LoadRGBA8888(CUtlBuffer &buf,CUtlMemory<unsigned char> &output,int &w,int &h)
 {
-    Bytes data(nullptr,&free),rgba(nullptr,&free); int size=0; size_t used=0;
-    hidden_nx_tga::Header header{}; const int start=buf.TellGet();
-    if (!ReadBuffer(buf,data,size)||!DecodeRGBA(data.get(),size,rgba,header,used)) return false;
-    const int bytes=int(size_t(header.width)*header.height*4);
-    output.EnsureCapacity(bytes);
-    if (!output.Base()||output.NumAllocated()<bytes) return false;
-    memcpy(output.Base(),rgba.get(),bytes);
+    Bytes data(nullptr,&free); int size=0; size_t used=0;
+    const int start=buf.TellGet();
+    int decodedWidth=0,decodedHeight=0;
+    if (!ReadBuffer(buf,data,size)||!LoadPixels(data.get(),size,output,decodedWidth,decodedHeight,used)) return false;
     buf.SeekGet(CUtlBuffer::SEEK_HEAD,start+int(used));
     if (!buf.IsValid()) return false;
-    w=header.width; h=header.height; return true;
+    w=decodedWidth; h=decodedHeight; return true;
 }
 bool LoadRGBA8888(const char *name,CUtlMemory<unsigned char> &output,int &w,int &h)
 {
     Bytes data(nullptr,&free); int size=0;
     if (!ReadFile(name,false,data,size)) return false;
-    CUtlBuffer buf(data.get(),size,CUtlBuffer::READ_ONLY);
-    return LoadRGBA8888(buf,output,w,h);
+    size_t used=0;
+    return LoadPixels(data.get(),size,output,w,h,used);
 }
-bool Load(unsigned char *out,CUtlBuffer &buf,int w,int h,ImageFormat fmt,float gamma,bool mipmap)
+namespace
+{
+bool LoadConverted(unsigned char *out,const unsigned char *data,size_t size,int w,int h,ImageFormat fmt,float gamma,bool mipmap,size_t &used)
 {
     if (!out||fmt<=IMAGE_FORMAT_UNKNOWN||fmt>=NUM_IMAGE_FORMATS||
         !hidden_nx_resample::Gamma(ARTWORK_GAMMA,gamma)) return false;
     // This API provides no destination byte count; require exact dimensions.
-    Bytes data(nullptr,&free),rgba(nullptr,&free); int size=0; size_t used=0;
-    hidden_nx_tga::Header header{}; const int start=buf.TellGet();
-    if (!ReadBuffer(buf,data,size)||!DecodeRGBA(data.get(),size,rgba,header,used)||
-        w!=int(header.width)||h!=int(header.height)) return false;
+    Bytes rgba(nullptr,&free);
+    hidden_nx_tga::Header header{};
+    if (!hidden_nx_tga::Parse(data,size,header)||w!=int(header.width)||h!=int(header.height)||
+        !DecodeRGBA(data,size,rgba,header,used)) return false;
     const unsigned bytes=ImageLoader::SizeInBytes(fmt);
     // Only admit uncompressed positive-size destinations in this path for now.
     if (ImageLoader::IsCompressed(fmt)||!bytes||
@@ -118,6 +129,15 @@ bool Load(unsigned char *out,CUtlBuffer &buf,int w,int h,ImageFormat fmt,float g
         if (!mipmap||(dw==1&&dh==1)) break;
         out+=size_t(dw)*dh*bytes;
     }
+    return true;
+}
+}
+bool Load(unsigned char *out,CUtlBuffer &buf,int w,int h,ImageFormat fmt,float gamma,bool mipmap)
+{
+    Bytes data(nullptr,&free); int size=0; size_t used=0;
+    const int start=buf.TellGet();
+    if (!ReadBuffer(buf,data,size)||!LoadConverted(out,data.get(),size,w,h,fmt,gamma,mipmap,used))
+        return false;
     buf.SeekGet(CUtlBuffer::SEEK_HEAD,start+int(used));
     return buf.IsValid();
 }
@@ -125,7 +145,7 @@ bool Load(unsigned char *out,const char *name,int w,int h,ImageFormat fmt,float 
 {
     Bytes data(nullptr,&free); int size=0;
     if (!ReadFile(name,false,data,size)) return false;
-    CUtlBuffer buf(data.get(),size,CUtlBuffer::READ_ONLY);
-    return Load(out,buf,w,h,fmt,gamma,mipmap);
+    size_t used=0;
+    return LoadConverted(out,data.get(),size,w,h,fmt,gamma,mipmap,used);
 }
 }

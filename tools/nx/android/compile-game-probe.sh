@@ -30,6 +30,13 @@ trap cleanup EXIT
 git init "$up/engine"
 git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine.git
 git -C "$up/engine" sparse-checkout init --no-cone
+# Keep local/donor provenance and compiler source selection in agreement.
+is_local_support_source() {
+  case "$1:$2" in
+    donor_tier2:public/materialsystem/MaterialSystemUtil.cpp|donor_vprof:tier0/vprof_platform_nx.cpp|donor_vtf:bitmap/tgaloader_nx.cpp) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
 if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server || "$side" == donor_vtf ]]; then
@@ -38,7 +45,10 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
   contract="$root/tools/nx/android/support/$side-headers.txt"
   {
     printf '/common/sse2neon.h\n'
-    sed 's|^|/|' "$manifest" "$contract"
+    while IFS= read -r rel; do
+      if ! is_local_support_source "$side" "$rel"; then printf '/%s\n' "$rel"; fi
+    done < "$manifest"
+    sed 's|^|/|' "$contract"
     # The donor's Tier2 factory also references the optional low-level
     # networking interface. Hidden only carries its forward declaration.
     if [[ "$side" == donor_tier2 ]]; then
@@ -85,7 +95,7 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
   fi
   : > "$out/donor-source-sha256.txt"
   while IFS= read -r rel; do
-    if [[ "$side" == donor_tier2 && "$rel" == public/materialsystem/MaterialSystemUtil.cpp ]] || [[ "$side" == donor_vprof && "$rel" == tier0/vprof_platform_nx.cpp ]]; then
+    if is_local_support_source "$side" "$rel"; then
       # Explicit local exception: preserve Hidden's existing implementation.
       test -f "$src/$rel" || { echo "Missing required local source: $rel"; exit 1; }
       printf 'local %s %s\n' "$(git hash-object "$src/$rel")" "$rel" >> "$out/donor-source-sha256.txt"
@@ -437,7 +447,7 @@ for unit in $units; do
   fi
   source="$src/$unit"
   if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof || "$side" == donor_dmx || "$side" == donor_particles_core || "$side" == donor_particles_server || "$side" == donor_vtf ]]; then
-    if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]] && [[ "$side" != donor_vprof || "$unit" != tier0/vprof_platform_nx.cpp ]] && [[ "$side" != donor_vtf || "$unit" != bitmap/tgaloader_nx.cpp ]]; then
+    if ! is_local_support_source "$side" "$unit"; then
       source="$up/engine/$unit"
     fi
   fi

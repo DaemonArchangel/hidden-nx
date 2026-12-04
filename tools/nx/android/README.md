@@ -236,3 +236,6 @@ ee5353b all triggered workflows green; VTF factory/deserializer/float resampler 
 
 
 ba891a2 all triggered workflows green, seven VTF/bitmap units verified, no nothrow imports. Add bounded local TGA decoder and real Source conversion adapter, pinned writer with WriteToBuffer validation and correct grayscale/alpha header. Host fixtures for RLE, palette index, orientation and truncation. Compressed output and NPOT mip generation deliberately rejected for now; actual asset/runtime behavior and other writer methods outstanding. Compile-only, no gate changes.
+
+
+2b919db host TGA fixture tests PASS, VTF lane blocked before compilation by local TGA source being treated as donor. Centralize explicit local source exceptions for sparse checkout/provenance/compile; direct file overloads avoid redundant full-file copies and reject mismatched dimensions before allocating decoded RGBA. Compile-only; gate unchanged, CI pending.
