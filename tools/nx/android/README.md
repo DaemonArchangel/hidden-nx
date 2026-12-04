@@ -107,3 +107,6 @@ f6b7c0d TLS lane compiled; four strict undefined diagnostics removed per side. T
 
 
 Exact raw-name gate passed dfc6ef9 coverage (24 jobs); TLS strict debt 138 client / 97 server. Add Android ARM64 Hidden-owned CThreadSpinRWLock implementation with atomic 64-bit state transitions and bounded contention backoff. Donor engine uses different layout. New support lane threadspinrwlock_nx pending CI; no claim of runtime correctness or final linkage. Existing raw/strict regression contracts unchanged.
+
+
+Spin RW lock e8bde9f verified all workflows green; raw 260/217 and strict undefined 134/93 (client/server). Added Android-only blocking CThreadRWLock implementation using Hidden's existing reader/event/mutex paths, support lane threadrwlock_nx. Event provider and runtime ABI remain unverified; exact raw and strict gates unchanged. CI pending, no final payload.
