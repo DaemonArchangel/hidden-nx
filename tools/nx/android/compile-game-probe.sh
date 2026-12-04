@@ -32,7 +32,7 @@ git -C "$up/engine" remote add origin https://github.com/nillerusr/source-engine
 git -C "$up/engine" sparse-checkout init --no-cone
 # Donor archive lanes fetch only reviewed source paths and public contract
 # headers. Compile against Hidden's SDK, not an unrestricted donor include tree.
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
   [[ "$coverage" == support ]]
   manifest="$root/tools/nx/android/support/$side.txt"
   contract="$root/tools/nx/android/support/$side-headers.txt"
@@ -49,6 +49,8 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
       printf '/public/bitmap/imageformat.h\n'
     elif [[ "$side" == donor_random ]]; then
       printf '/public/vstdlib/random.h\n'
+    elif [[ "$side" == donor_vprof ]]; then
+      printf '/tier0/pch_tier0.h\n/public/tier0/vprof.h\n'
     fi
   } | git -C "$up/engine" sparse-checkout set --no-cone --stdin
 else
@@ -59,7 +61,7 @@ git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
-if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random ]]; then
+if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
   : > "$out/donor-header-contract.txt"
   while IFS= read -r rel; do
     cmp "$src/$rel" "$up/engine/$rel" || { echo "Donor header mismatch: $rel"; exit 1; }
@@ -106,6 +108,14 @@ if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_image
     test "$(git hash-object "$up/engine/vstdlib/random.cpp")" = e8a757aa0a18a3ae8dd61760c982b0a46d1961b8
     python3 "$root/tools/nx/android/support/adapt-random.py" "$up/engine/vstdlib/random.cpp"
     sha256sum "$up/engine/vstdlib/random.cpp" > "$out/adapted-random-sha256.txt"
+  elif [[ "$side" == donor_vprof ]]; then
+    # Hidden enables VProf and uses full-width target thread IDs. Compile
+    # against Hidden's actual declarations, never the donor's class layout.
+    test "$(git hash-object "$src/public/tier0/vprof.h")" = 154a131c8b8b47d9b1a09bc09dad61b3d43ff8bc
+    test "$(git hash-object "$up/engine/public/tier0/vprof.h")" = 4dbdc3cfed324bdcca24c81a56cff019ad732f12
+    test "$(git hash-object "$up/engine/tier0/vprof.cpp")" = 4b3d78b89646e69b675e75547eac49cbe3ca335b
+    test "$(git hash-object "$up/engine/tier0/pch_tier0.h")" = 7ab8288975b6b2e67e7cb2f1b9a9588d0e55b3a7
+    sha256sum "$up/engine/tier0/pch_tier0.h" > "$out/donor-extra-header-sha256.txt"
   fi
 fi
 python3 - "$header" <<'PY'
@@ -248,7 +258,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx|scratchalloc_nx|donor_vprof)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()
@@ -312,7 +322,7 @@ for unit in $units; do
     flags+=(-std=gnu11)
   fi
   source="$src/$unit"
-  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random ]]; then
+  if [[ "$side" == donor_tier2 || "$side" == donor_tier3 || "$side" == donor_imageformat || "$side" == donor_random || "$side" == donor_vprof ]]; then
     if [[ "$side" != donor_tier2 || "$unit" != public/materialsystem/MaterialSystemUtil.cpp ]]; then
       source="$up/engine/$unit"
     fi
@@ -337,5 +347,16 @@ if [[ "$coverage" == support && "$failed" == 0 ]]; then
   "$bin/llvm-nm" --defined-only --extern-only "$out/lib$side.a" > "$out/archive-definitions.txt"
   "$bin/llvm-nm" --undefined-only "$out/lib$side.a" > "$out/archive-references.txt"
   test "$(wc -l < "$out/archive-members.txt")" = "$(wc -l < "$out/support-source-list.txt")"
+  if [[ "$side" == donor_vprof ]]; then
+    # Fail if profiling was inadvertently compiled out. This is a compile
+    # candidate only until all provider and runtime contracts are reviewed.
+    "$bin/llvm-nm" --defined-only --extern-only --demangle "$out/lib$side.a" > "$out/vprof-definitions-demangled.txt"
+    "$bin/llvm-nm" --undefined-only --demangle "$out/lib$side.a" > "$out/vprof-references-demangled.txt"
+    for name in 'g_VProfCurrentProfile' 'CVProfNode::EnterScope()' 'CVProfNode::ExitScope()' 'CVProfNode::GetSubNode(char const*, int, char const*, int)' 'CVProfile::OutputReport(int, char const*, int)' 'CVProfile::FindOrCreateCounter(char const*, CounterGroup_t)'; do
+      grep -Fq "$name" "$out/vprof-definitions-demangled.txt"
+    done
+    echo "VProf real profiling definitions present; compile candidate only"
+    cat "$out/vprof-references-demangled.txt"
+  fi
 fi
 exit "$failed"

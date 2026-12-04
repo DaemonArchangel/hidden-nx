@@ -134,3 +134,6 @@ ef4dab1 TLS host sanitizer and both Switch wrapper variants verified green. New 
 
 
 ce4ccad verified all five workflows green; main-thread host regression passed, client raw 235 / strict 100, server detailed count unavailable from listing. Added scratchalloc_nx real thread-private LIFO scratch allocations with stable nested pointers and pthread exit cleanup, host ASan/UBSan regression. Per-module allocation ownership and unload/performance remain unverified. No gate relaxation; CI pending, no runnable payload.
+
+
+467cafd all five workflows green; scratch ASan/UBSan regression and 1203/1203 game objects verified. Add donor_vprof as compile-only candidate with exact pinned source/PCH and reviewed header contracts, expected profiling definition checks and demangled unresolved provider report. Hidden's 64-bit target-thread layout retained. No game-link admission until provider audit; 21 previous SDK lanes remain, 22nd pending. No gate changes or runnable payload.
