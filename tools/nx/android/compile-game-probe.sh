@@ -225,6 +225,10 @@ fi
 # Apply only support-library fixes; all modified SDK sources are restored.
 if [[ "$coverage" == support ]]; then
   python3 "$root/tools/nx/android/support/overlay.py" "$src" "$up/original" "$side"
+  if [[ "$side" == platformclock_nx ]]; then
+    c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -fsanitize=undefined -fno-sanitize-recover=all "$root/tools/nx/android/support/test-platformclock.cpp" -o "$up/test-platformclock"
+    "$up/test-platformclock" | tee "$out/platformclock-regression.txt"
+  fi
   if [[ "$side" == tier1 ]]; then
     # Host regression exercises the same header compiled into Tier1 below.
     c++ -std=c++17 -Wall -Wextra -Werror "$root/tools/nx/android/support/test-ucs2.cpp" -o "$up/test-ucs2"
@@ -240,7 +244,7 @@ set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowin
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \
   -I"$src/thirdparty/protobuf-2.6.1/src" -I"$src/utils/common"
 case "$side" in
-tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random)
+tier1|mathlib|vgui_controls|matsys_controls|datatables|choreoobjects|jigglebones_client|donor_tier2|donor_tier3|p4helpers_nx|donor_imageformat|threadfastmutex_nx|threadlocal_nx|threadspinrwlock_nx|threadrwlock_nx|threadevent_nx|workerprotocol_nx|threadlifecycle_nx|donor_random|platformclock_nx)
   [[ "$coverage" == support ]]
   # Support libraries are built without client/server game-specific defines.
   args=()

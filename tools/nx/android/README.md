@@ -125,3 +125,6 @@ ef4dab1 TLS host sanitizer and both Switch wrapper variants verified green. New 
 
 
 85b520c verified all four triggered workflows green (29 coverage jobs); strict undefined 115 client / 74 server, raw 250 / 207. Add donor_random lane with pinned deterministic uniform/Gaussian RNG source, header/source hash checks and narrow signed-overflow corrections. Cross-module global stream ownership and runtime sequence parity remain unverified. Existing regression gates unchanged; no runnable payload.
+
+
+78f262a RNG lane compiled successfully; full link audit pending. Add platformclock_nx with module-local monotonic elapsed timing, fixed nanosecond conversion factors, atomic 66 Hz benchmark clock and full-width POSIX thread ID. Host UBSan regression and ARM64 compile/link pending. Engine-wide main-thread identity and clock sharing remain unresolved; no gate relaxation or runnable payload.
