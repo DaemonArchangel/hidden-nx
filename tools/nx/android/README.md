@@ -146,3 +146,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 777b176 four workflows green; preflight and VProf combined relocatable audit passed. Resolve exact NDK libc++ verbose abort locally (bounded diagnostic, abort), gate combined raw imports, admit VProf to both game link audits and bind target thread at Init/DLLInit. No global allowlist change. Engine-wide profiler sharing and runtime allocation/constructor behavior unverified; CI pending.
+
+
+77bff4a SDK exact VProf imports and full coverage passed; desktop still running at inspection, detailed linker counts unavailable. ARM64 fast timer now selects checked monotonic nanoseconds via pinned wrapper system tick; VProf summary percentage unit correction with bounded output, preflight checks and host monotonic regression. No linker gate changes, runtime timing and profiling unverified.

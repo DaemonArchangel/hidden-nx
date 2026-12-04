@@ -13,7 +13,7 @@ static_assert(sizeof(ThreadId_t) == sizeof(pthread_t), "wrapper thread handle AB
 
 // Constant initialization makes conversion factors available even during
 // constructors in other translation units. Plat_Rdtsc's pinned ARM64
-// compatibility overlay samples nanoseconds, not physical CPU cycles.
+// compatibility overlay samples monotonic nanoseconds, not physical CPU cycles.
 uint64 g_ClockSpeed = hidden_nx_clock::ticksPerSecond;
 double g_ClockSpeedMicrosecondsMultiplier = 1.0e-3;
 double g_ClockSpeedMillisecondsMultiplier = 1.0e-6;

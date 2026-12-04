@@ -9,6 +9,13 @@ int main()
     using namespace hidden_nx_clock;
     // Synthetic epoch permits deterministic checking of units without sleeps.
     const uint64_t now = MonotonicNanoseconds();
+    uint64_t previous = now;
+    for (unsigned i = 0; i < 10000; ++i)
+    {
+        const uint64_t tick = MonotonicNanoseconds();
+        assert(tick >= previous);
+        previous = tick;
+    }
     assert(now > 3000000000ULL);
     Clock real(now - 2000000000ULL);
     assert(real.Seconds() >= 2.0);
