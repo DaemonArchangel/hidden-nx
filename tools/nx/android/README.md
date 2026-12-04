@@ -221,3 +221,6 @@ e3af918 all applicable workflows green, verified client raw 164/strict 26, serve
 
 
 c058f54 all applicable workflows green, client raw 166/strict 24, server raw 154/strict 14. Add pinned VTF candidate (vtf.cpp, convert_x360.cpp), retain Hidden VTF 7.4 headers and validate exact differing header blobs, require factory/deserializer definitions and combined import audit. Compile-only; review file layout and parser bounds before link admission. No dependency gate changes. CI pending.
+
+
+30339f6 VTF compile failed on duplicate version 4 cases and missing RGBA float resampling declaration. Exact overlay removes duplicate cases, declares real donor resample provider locally, adds pinned bitmap/resample.cpp and combined symbol check. Respect legacy header padding via bounded declared header size, reject invalid frame/format/skip inputs. Compile-only, asset bounds and runtime still require review. No gate changes. CI pending.

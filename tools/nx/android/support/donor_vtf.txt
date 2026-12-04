@@ -1,2 +1,3 @@
 vtf/vtf.cpp
 vtf/convert_x360.cpp
+bitmap/resample.cpp
