@@ -149,3 +149,6 @@ ce4ccad verified all five workflows green; main-thread host regression passed, c
 
 
 77bff4a SDK exact VProf imports and full coverage passed; desktop still running at inspection, detailed linker counts unavailable. ARM64 fast timer now selects checked monotonic nanoseconds via pinned wrapper system tick; VProf summary percentage unit correction with bounded output, preflight checks and host monotonic regression. No linker gate changes, runtime timing and profiling unverified.
+
+
+2b6a104 all five workflows green, timing/report preflight and VProf exact import audit passed. Implement thread-safe Plat_localtime/Plat_gmtime and bounded Plat_ctime, explicitly review gmtime_r/localtime_r pinned wrapper providers; strict blocker inventory and raw ceilings unchanged. Host calendar regression added. Plat_timegm and device timezone/extension validation remain outstanding. CI pending.

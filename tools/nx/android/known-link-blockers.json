@@ -348,11 +348,13 @@
         "g_pThreadPool",
         "getcwd",
         "getenv",
+        "gmtime_r",
         "iswalnum",
         "iswcntrl",
         "iswdigit",
         "iswspace",
         "localtime",
+        "localtime_r",
         "logf",
         "malloc",
         "mbstowcs",
@@ -699,8 +701,10 @@
         "g_pVCR",
         "getcwd",
         "getenv",
+        "gmtime_r",
         "iswspace",
         "localtime",
+        "localtime_r",
         "log10",
         "logf",
         "malloc",
@@ -824,5 +828,14 @@
       "pthread_self"
     ],
     "note": "Reviewed exact pinned imports.c pthread handle/trampoline/join/self bridge. Existing raw ceilings and strict diagnostic allowlist unchanged. Runtime behavior and new compiler helpers still subject to CI."
+  },
+  "calendar_host_review": {
+    "wrapper": "NaGaa95/css_nx@941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "path": "source/imports.c",
+    "symbols": [
+      "gmtime_r",
+      "localtime_r"
+    ],
+    "reason": "Direct pinned wrapper newlib providers; reentrant caller-owned calendar conversion. Android standard field offsets checked at compile time; extension fields/timezone runtime not verified."
   }
 }

@@ -7,6 +7,8 @@
 #include "tier0/fasttimer.h"
 #include "tier0/threadtools.h"
 #include "platformclock_core_nx.h"
+#include "platformcalendar_core_nx.h"
+#include <stddef.h>
 #include <pthread.h>
 
 static_assert(sizeof(ThreadId_t) == sizeof(pthread_t), "wrapper thread handle ABI");
@@ -50,4 +52,31 @@ bool ThreadInMainThread()
 void DeclareCurrentThreadIsMainThread()
 {
     g_mainThread.Declare(ThreadGetCurrentId());
+}
+
+// Pinned css_nx imports map these two reentrant functions to newlib.
+// Verify the standard fields of the Android-facing calendar ABI.
+static_assert(sizeof(time_t) == 8, "ARM64 calendar requires 64-bit time_t");
+static_assert(offsetof(struct tm, tm_sec) == 0 &&
+              offsetof(struct tm, tm_min) == 4 &&
+              offsetof(struct tm, tm_hour) == 8 &&
+              offsetof(struct tm, tm_mday) == 12 &&
+              offsetof(struct tm, tm_mon) == 16 &&
+              offsetof(struct tm, tm_year) == 20 &&
+              offsetof(struct tm, tm_wday) == 24 &&
+              offsetof(struct tm, tm_yday) == 28 &&
+              offsetof(struct tm, tm_isdst) == 32,
+              "standard calendar field layout");
+
+struct tm *Plat_localtime(const time_t *value, struct tm *result)
+{
+    return hidden_nx_calendar::Convert(value, result, false);
+}
+struct tm *Plat_gmtime(const time_t *value, struct tm *result)
+{
+    return hidden_nx_calendar::Convert(value, result, true);
+}
+char *Plat_ctime(const time_t *value, char *buffer, size_t capacity)
+{
+    return hidden_nx_calendar::LocalTimeString(value, buffer, capacity);
 }
