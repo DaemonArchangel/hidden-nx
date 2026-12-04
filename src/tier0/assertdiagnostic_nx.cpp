@@ -7,6 +7,7 @@
 #include "tier0/icommandline.h"
 #include "assertcontext_core_nx.h"
 #include "diagnostic_core_nx.h"
+#include "diagnostic_dispatch_nx.h"
 #include <stdlib.h>
 
 namespace
@@ -35,26 +36,15 @@ SpewRetval_t _SpewMessage(const tchar *format, ...)
     const bool ok = hidden_nx_diagnostic::Format(message, sizeof(message), format, args);
     va_end(args);
     const char *text = ok ? message : "Unable to format diagnostic message";
-    if (context.type == SPEW_ASSERT)
+    const auto type = static_cast<SpewType_t>(context.type);
+    if (type == SPEW_ASSERT)
     {
-        Warning("[assert] %s:%d: %s\n",
-                context.file ? context.file : "(unknown)", context.line, text);
-        // Hidden's _AssertMsg macro performs fatal termination only inside
-        // this disposition. The headless dialog below declines a debug
-        // break but must not skip that fatal branch.
-        return SPEW_DEBUGGER;
+        char assertion[4096];
+        snprintf(assertion, sizeof(assertion), "[assert] %s:%d: %s",
+                 context.file ? context.file : "(unknown)", context.line, text);
+        return HiddenNxDispatchSpew(type, assertion, nullptr, 0, nullptr);
     }
-    if (context.type == SPEW_ERROR)
-    {
-        Error("%s", text);
-    }
-    if (context.type == SPEW_WARNING)
-        Warning("%s", text);
-    else if (context.type == SPEW_LOG)
-        Log("%s", text);
-    else
-        Msg("%s", text);
-    return SPEW_CONTINUE;
+    return HiddenNxDispatchSpew(type, text, nullptr, 0, nullptr);
 }
 
 void SetAssertFailedNotifyFunc(AssertFailedNotifyFunc_t callback)

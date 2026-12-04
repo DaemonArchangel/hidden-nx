@@ -167,3 +167,6 @@ fc25afa all five workflows green; timestamp log host and ARM64 compile checks pa
 
 
 efe21e1 all five workflows green; assertion host and ARM64 compile tests passed. Add real case-insensitive Spew group registry and developer/console/network/dynamic message overloads with wildcard default zero and synchronized updates. Console color stored as RGBA log tag metadata, not rendered; callback and engine-wide ownership remain outstanding. No linker gate changes. CI pending.
+
+
+b811458 five workflows green; diagnostic groups host and ARM64 checks passed. Add module-local Spew callbacks, metadata access, default dispositions, dynamic/color functions and assertion dispatch. Keep wrapper trace, suppress recursive callbacks, preserve fatal assertion path. Callback metadata TLS regression added; engine registration and device delivery remain unverified. No linker gate changes. CI pending.

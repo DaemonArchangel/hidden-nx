@@ -4,6 +4,7 @@
 #include "../../../../src/tier0/diagnostic_core_nx.h"
 #include "../../../../src/tier0/assertcontext_core_nx.h"
 #include "../../../../src/tier0/spewgroups_core_nx.h"
+#include "../../../../src/tier0/spewcallback_core_nx.h"
 #include <cstring>
 #include <cassert>
 #include <cstdio>
@@ -311,5 +312,28 @@ int main()
     for (auto &thread : spewThreads)
         thread.join();
     std::puts("spew group wildcard, case folding, owned names and concurrency PASS");
+    struct TestMetadata { const char *group; int level; };
+    using TestContext = hidden_nx_spew::CallbackContext<TestMetadata>;
+    TestContext callbackContext;
+    const TestMetadata outer{"console", 2};
+    const TestMetadata nested{"developer", 5};
+    assert(!callbackContext.Get());
+    {
+        TestContext::Scope scope(callbackContext, outer);
+        assert(scope.Entered() && callbackContext.Get() == &outer);
+        {
+            TestContext::Scope recurse(callbackContext, nested);
+            assert(!recurse.Entered() && callbackContext.Get() == &outer);
+        }
+        std::thread other([&] {
+            assert(!callbackContext.Get());
+            TestContext::Scope scope(callbackContext, nested);
+            assert(scope.Entered() && callbackContext.Get() == &nested);
+        });
+        other.join();
+        assert(callbackContext.Get() == &outer);
+    }
+    assert(!callbackContext.Get());
+    std::puts("spew callback context recursion guard, thread isolation and restoration PASS");
     std::puts("platform clock units, benchmark progression, concurrency and main-thread identity PASS");
 }
