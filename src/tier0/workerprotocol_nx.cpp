@@ -7,6 +7,12 @@
 
 #include "tier0/threadtools.h"
 
+CWorkerThread::CWorkerThread()
+    : m_EventSend(true), m_EventComplete(true), m_Param(0),
+      m_pParamFunctor(nullptr), m_ReturnVal(0)
+{
+}
+
 bool CWorkerThread::WaitForCall(unsigned *result)
 {
     return WaitForCall(TT_INFINITE, result);

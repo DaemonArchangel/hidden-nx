@@ -119,3 +119,6 @@ ea2f09d event synchronization verified green (27 coverage jobs, strict undefined
 
 
 7f763c9 all workflows passed, 17 SDK lanes and strict undefined 126 client/85 server. Candidate wrapper now patches the exact pinned TLS key table region with generation-tagged per-thread slots to prevent stale values after key reuse and keep destructor re-entry on the same storage. Unmodified baseline preserved; host sanitizer regression and candidate build pending CI. Key lifetime must still be coordinated against in-flight destructor callbacks. Worker creation/dispatch and strict linkage remain outstanding.
+
+
+ef4dab1 TLS host sanitizer and both Switch wrapper variants verified green. New threadlifecycle_nx lane implements Hidden-owned CThread pthread lifecycle and synchronous Init handshake; worker constructor now initializes manual events and functor pointer. Pinned bridge uses fixed 1 MiB stack, priority operations remain unimplemented; timed Join may wait on final TLS teardown after Run exits. Caller-side worker dispatch, suspend/stop protocol and runtime verification remain outstanding. New pthread names reviewed, raw ceilings and strict gate unchanged. CI pending; no runnable Hidden payload.

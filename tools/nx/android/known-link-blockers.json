@@ -370,7 +370,9 @@
         "pthread_cond_signal",
         "pthread_cond_timedwait",
         "pthread_cond_wait",
+        "pthread_create",
         "pthread_getspecific",
+        "pthread_join",
         "pthread_key_create",
         "pthread_key_delete",
         "pthread_mutex_destroy",
@@ -379,6 +381,7 @@
         "pthread_mutex_unlock",
         "pthread_mutexattr_init",
         "pthread_mutexattr_settype",
+        "pthread_self",
         "pthread_setspecific",
         "qsort",
         "raise",
@@ -717,7 +720,9 @@
         "pthread_cond_signal",
         "pthread_cond_timedwait",
         "pthread_cond_wait",
+        "pthread_create",
         "pthread_getspecific",
+        "pthread_join",
         "pthread_key_create",
         "pthread_key_delete",
         "pthread_mutex_destroy",
@@ -726,6 +731,7 @@
         "pthread_mutex_unlock",
         "pthread_mutexattr_init",
         "pthread_mutexattr_settype",
+        "pthread_self",
         "pthread_setspecific",
         "qsort",
         "raise",
@@ -808,5 +814,15 @@
     ],
     "wrapper_revision": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
     "note": "Explicitly reviewed six pthread condition imports for local event implementation. No new strict error names allowed; raw numerical ceilings unchanged."
+  },
+  "lifecycle_host_review": {
+    "source_commit": "ef4dab15da7d31d4c0e8b8a865a5483a795fd9fb",
+    "wrapper_revision": "941fbb0c296fd3be58c03719a9db2f1d1c798986",
+    "host_imports": [
+      "pthread_create",
+      "pthread_join",
+      "pthread_self"
+    ],
+    "note": "Reviewed exact pinned imports.c pthread handle/trampoline/join/self bridge. Existing raw ceilings and strict diagnostic allowlist unchanged. Runtime behavior and new compiler helpers still subject to CI."
   }
 }

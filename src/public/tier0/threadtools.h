@@ -1730,6 +1730,9 @@ private:
 	enum Flags
 	{
 		SUPPORT_STOP_PROTOCOL = 1 << 0
+#if defined(__ANDROID__) && defined(__aarch64__)
+		, NX_ACTIVE = 1 << 1, NX_STARTING = 1 << 2, NX_JOINING = 1 << 3
+#endif
 	};
 
 	// Thread initially runs this. param is actually 'this'. function
