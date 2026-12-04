@@ -287,3 +287,6 @@ d0ef1c0 browser preflight and object import audit PASS; latest coverage/report i
 
 
 c355290 all five workflows green, client strict 6/server 4; HTML previous client strict 8 verified. Final two Steam imports originate in util_shared.cpp. Route the three client text filter operations through existing context for offline target, preserve original filtering if available and text/Unicode fallback when absent. Real-source preflight and object import audit. Expected strict 4/4, pending CI. Shared service ABI and actual runtime still unresolved.
+
+
+904b692 all five workflows green, strict 4/4 (no Steam), raw 147/144. Tightened strict and raw regression baseline to real current audit. APK inventory now captures detailed core service dynamic symbol metadata, and comparison reports function vs pointer-sized object shape evidence without treating name/shape matches as ABI proof. Regenerate inventory from original reference APKs; old inventories are explicitly metadata_unavailable. Provider integration and actual runtime remain outstanding.

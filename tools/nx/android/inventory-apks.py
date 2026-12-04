@@ -10,6 +10,26 @@ import subprocess
 import tempfile
 import zipfile
 
+# Only the four remaining strict engine services need detailed ABI metadata.
+SHARED_SERVICE_NAMES = {"CommandLine_Tier0", "KeyValuesSystem", "g_pMemAlloc", "g_pThreadPool"}
+
+def service_symbols(symbols):
+    records = {name: [] for name in sorted(SHARED_SERVICE_NAMES)}
+    for line in symbols.splitlines():
+        # GNU and LLVM readelf --dyn-syms --wide share this column layout.
+        fields = line.split()
+        if len(fields) < 8 or not re.fullmatch(r"\d+:", fields[0]):
+            continue
+        _, value, size, kind, binding, visibility, section, name = fields[:8]
+        base = name.split("@", 1)[0]
+        if base not in records:
+            continue
+        records[base].append({"name": name, "kind": kind, "binding": binding,
+                              "visibility": visibility, "section": section,
+                              "size": int(size, 16) if size.lower().startswith("0x") else int(size),
+                              "value": int(value, 16)})
+    return records
+
 def inspect(apk, readelf):
     result = {"apk": apk.name, "sha256": hashlib.file_digest(apk.open("rb"), "sha256").hexdigest(), "libraries": []}
     seen = set()
@@ -36,6 +56,7 @@ def inspect(apk, readelf):
                 "needed": re.findall(r"\(NEEDED\).*?\[(.*?)\]", dynamic),
                 "soname": re.findall(r"\(SONAME\).*?\[(.*?)\]", dynamic),
                 "dynamic_tags": sorted(set(re.findall(r"\(([A-Z0-9_]+)\)", dynamic))),
+                "shared_service_symbols": service_symbols(symbols),
                 "relocation_types": sorted(set(re.findall(r"\bR_AARCH64_[A-Z0-9_]+\b", reloc))),
                 "imports": sorted(set(re.findall(r"^\s*\d+:\s+\S+\s+\d+\s+\S+\s+\S+\s+\S+\s+UND\s+(\S+)", symbols, re.M))),
                 "exports": sorted(set(re.findall(r"^\s*\d+:\s+\S+\s+\d+\s+\S+\s+(?:GLOBAL|WEAK)\s+\S+\s+(?!UND\b)\S+\s+(\S+)", symbols, re.M))),

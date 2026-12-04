@@ -100,6 +100,33 @@ class TestABI(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit.verify_reference(engine, game, manifest, ref)
 
+
+    def test_core_provider_symbol_shapes(self):
+        spec = importlib.util.spec_from_file_location("inventory", pathlib.Path(__file__).with_name("inventory-apks.py"))
+        inventory = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(inventory)
+        symbols = inventory.service_symbols("""
+     1: 0000000000000120 8 OBJECT GLOBAL DEFAULT 12 g_pMemAlloc
+     2: 0000000000000400 32 FUNC GLOBAL DEFAULT 13 CommandLine_Tier0
+     3: 0000000000000200 4 OBJECT GLOBAL DEFAULT 12 g_pThreadPool
+     4: 0000000000000300 8 OBJECT GLOBAL HIDDEN 12 KeyValuesSystem
+     5: 0000000000000000 0 OBJECT GLOBAL DEFAULT UND g_pMemAlloc
+     6: 0000000000000500 8 OBJECT WEAK DEFAULT 12 g_pMemAlloc@@V1
+""")
+        installed = {"libtier0.so": {"sha256": "fixture", "shared_service_symbols": symbols}}
+        def status(name):
+            return audit.core_service_provider_evidence(name, ["libtier0.so"], installed)[0]["status"]
+        self.assertEqual(status("g_pMemAlloc"), "shape_matches_abi_unverified")
+        self.assertEqual(status("CommandLine_Tier0"), "shape_matches_abi_unverified")
+        self.assertEqual(status("g_pThreadPool"), "pointer_storage_size_mismatch")
+        self.assertEqual(status("KeyValuesSystem"), "nonpublic_definition_review")
+        symbols["KeyValuesSystem"][0]["visibility"] = "DEFAULT"
+        self.assertEqual(status("KeyValuesSystem"), "symbol_type_mismatch")
+        symbols["g_pMemAlloc"].append(dict(symbols["g_pMemAlloc"][0]))
+        self.assertEqual(status("g_pMemAlloc"), "missing_or_ambiguous_exact_definition")
+        installed["libtier0.so"].pop("shared_service_symbols")
+        self.assertEqual(status("g_pMemAlloc"), "metadata_unavailable")
+
     def test_bad_nm(self):
         with self.assertRaises(ValueError):
             audit.nm_names(" T defined\n")

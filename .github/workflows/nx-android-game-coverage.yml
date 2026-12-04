@@ -10,6 +10,7 @@ on:
       - 'tools/nx/android/classify-link-blockers.py'
       - 'tools/nx/android/test-classify-link-blockers.py'
       - 'tools/nx/android/known-link-blockers.json'
+      - 'tools/nx/android/inventory-apks.py'
       - 'tools/nx/android/compare-apk-abi.py'
       - 'tools/nx/android/test-compare-apk-abi.py'
       - 'tools/nx/android/wrapper-symbol-contract.json'

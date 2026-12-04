@@ -74,6 +74,38 @@ def verify_reference(engine, game, manifest, reference):
             raise ValueError(f"unexpected packed relocations: {name}")
     return {"status": "reference_fingerprints_and_layout_match", "loaded_modules": len(modules)}
 
+# Type/size evidence narrows the risk but cannot establish C++ vtable ABI.
+CORE_SERVICE_TYPES = {"CommandLine_Tier0": "FUNC", "KeyValuesSystem": "FUNC",
+                      "g_pMemAlloc": "OBJECT", "g_pThreadPool": "OBJECT"}
+
+def core_service_provider_evidence(symbol, providers, installed):
+    expected = CORE_SERVICE_TYPES[symbol]
+    rows = []
+    for name in providers:
+        module = installed[name]
+        records = module.get("shared_service_symbols")
+        if records is None:
+            status, exact = "metadata_unavailable", []
+        else:
+            exact = [r for r in records.get(symbol, []) if r["name"] == symbol
+                     and r["section"] != "UND" and r["binding"] in ("GLOBAL", "WEAK")]
+            if len(exact) != 1:
+                status = "missing_or_ambiguous_exact_definition"
+            else:
+                entry = exact[0]
+                if entry["visibility"] not in ("DEFAULT", "PROTECTED"):
+                    status = "nonpublic_definition_review"
+                elif entry["kind"] != expected:
+                    status = "symbol_type_mismatch"
+                elif expected == "OBJECT" and entry["size"] != 8:
+                    status = "pointer_storage_size_mismatch"
+                else:
+                    status = "shape_matches_abi_unverified"
+        rows.append({"module": name, "module_sha256": module["sha256"],
+                     "expected_type": expected, "expected_size": 8 if expected == "OBJECT" else None,
+                     "status": status, "definitions": exact})
+    return rows
+
 def audit_shared_services(installed, manifest, unresolved, visible):
     """Flag ownership risks without treating pre-link definitions as exports."""
     modules = manifest["modules"]
@@ -117,7 +149,9 @@ def audit_shared_services(installed, manifest, unresolved, visible):
                      "candidate_visibility_complete": known,
                      "candidate_importers": imports, "external_importers": external_consumers,
                      "provisional_lookup_for_candidate_imports": provisional,
-                     "review_flags": risks})
+                     "review_flags": risks,
+                     "core_provider_evidence": core_service_provider_evidence(symbol, external, installed)
+                     if symbol in CORE_SERVICE_TYPES else []})
     return rows
 
 def compare(engine, game, unresolved, manifest, visible=None):
@@ -233,6 +267,8 @@ def main():
     for row in result["shared_service_ownership_audit"]:
         print("Shared service:", row["symbol"], "external:", row["external_providers"],
               "candidate:", row["candidate_visible_definitions"], "review:", row["review_flags"])
+        for evidence in row["core_provider_evidence"]:
+            print("  Provider shape:", evidence["module"], evidence["status"])
 
 if __name__ == "__main__":
     main()
