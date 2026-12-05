@@ -275,13 +275,72 @@ with tempfile.TemporaryDirectory() as directory:
     assert b"m_HideTooltip( this, &HTML::BrowserHideToolTip )\n#endif\n{" in source
     assert b"Steam HTML browser unavailable on Hidden-NX" in source
     assert b"// No browser will become ready; do not enqueue a request." in source
-    assert b"|| !m_pHTMLMessage->SteamHTMLSurface()" in motd
-    assert b'ShowText( "HTML content is unavailable in Hidden-NX." );' in motd
-    assert b"ShowText( data );" in motd
-    for rel in rels:
+    # The MOTD is now a permanent source-level target adaptation, not an
+    # overlay. Its source must remain byte-identical and must not be backed up.
+    assert (sdk / rels[2]).read_bytes() == (root / "src" / rels[2]).read_bytes()
+    assert not (backup / rels[2]).exists()
+    for rel in rels[:2]:
         assert (backup / rel).read_bytes() == (root / "src" / rel).read_bytes()
     assert subprocess.run(command, input=html[0], text=True, capture_output=True).returncode != 0
-print("Offline HTML browser callback declarations, unavailable state and plaintext MOTD PASS")
+
+    # Select the target-specific branches, retaining other preprocessor blocks.
+    # Nested desktop-only directives (e.g. _DEBUG) must not end the target guard.
+    def motd_variant(source, android):
+        condition = b"defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)"
+        stack = []
+        output = []
+        active = True
+        for line in source.splitlines(keepends=True):
+            directive = re.match(rb"^\s*#\s*(if|ifdef|ifndef|else|elif|endif)\b(.*)", line)
+            if not directive:
+                if active:
+                    output.append(line)
+                continue
+            kind, argument = directive.groups()
+            argument = argument.strip()
+            if kind in (b"if", b"ifdef", b"ifndef"):
+                targeted = kind == b"if" and argument in (condition, b"!(" + condition + b")")
+                selected = android if argument == condition else not android
+                stack.append((active, targeted, selected))
+                if targeted:
+                    active = active and selected
+                    continue
+            elif kind in (b"else", b"elif"):
+                parent, targeted, selected = stack[-1]
+                if targeted:
+                    assert kind == b"else"
+                    active = parent and not selected
+                    continue
+            else:
+                parent, targeted, selected = stack.pop()
+                active = parent
+                if targeted:
+                    continue
+            if active:
+                output.append(line)
+        assert not stack
+        return b"".join(output)
+
+    nx = motd_variant(motd, True)
+    desktop = motd_variant(motd, False)
+    assert b"m_pHTMLMessage = NULL;" in nx
+    assert b"new CMOTDHTML(" not in nx
+    assert b"new CMOTDHTML(" in desktop
+    assert b"m_pHTMLMessage = NULL;" not in desktop
+    assert b"ShowText( m_szMessageFallback[0] ? m_szMessageFallback :" in nx
+    assert b"HTML content is unavailable in Hidden-NX." in nx
+    assert b"ShowText( data );" in nx and b"ShowText( data );" in desktop
+    assert b'ShowURL( "" );' in nx
+    assert b"m_pHTMLMessage->OpenURL( URL, NULL );" not in nx
+    assert b"m_pHTMLMessage->OpenURL( URL, NULL );" in desktop
+    assert b"g_pFullFileSystem->Open( TEMP_HTML_FILE" not in nx
+    assert b"g_pFullFileSystem->RemoveFile( TEMP_HTML_FILE" not in nx
+    assert b"g_pFullFileSystem->Open( TEMP_HTML_FILE" in desktop
+    assert b"g_pFullFileSystem->RemoveFile( TEMP_HTML_FILE" in desktop
+    assert b"if ( m_pHTMLMessage )\n\t\tm_pHTMLMessage->SetVisible( false );" in nx
+    assert b"if ( m_bUnloadOnDismissal && m_bShownURL && m_pHTMLMessage )" in nx
+    assert b"m_pHTMLMessage->SteamHTMLSurface()" not in motd
+print("Offline HTML callback overlay and source-level plaintext MOTD target/desktop contracts PASS")
 
 # The client callback overlay must keep both local UI and secure parsing.
 client_callbacks = [code for cmd, code in blocks if "unexpected offline client callback anchor" in code]
