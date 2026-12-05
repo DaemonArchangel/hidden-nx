@@ -10,6 +10,7 @@ on:
       - 'tools/nx/android/apply-wide-imports.py'
       - 'tools/nx/android/relink-static-cxx.sh'
       - 'tools/nx/android/optional-memfd.inc'
+      - 'tools/nx/android/apply-loader-probe.py'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -37,6 +38,7 @@ jobs:
           python3 tools/nx/android/test-verify-coverage-source.py
           python3 -m py_compile tools/nx/android/raw-loader-audit.py tools/nx/android/apply-wide-imports.py
           bash -n tools/nx/android/relink-static-cxx.sh
+          python3 -m py_compile tools/nx/android/apply-loader-probe.py
 
   source:
     if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -142,6 +144,13 @@ jobs:
       - name: Compare pinned static Android C++ runtime
         run: |
           bash audit-tools/tools/nx/android/relink-static-cxx.sh ${{ matrix.side }} link-diagnostics candidate-host-imports.json
+      - name: Upload port-generated game module for loader probe only
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-probe-game-${{ matrix.side }}
+          path: link-diagnostics/work/static-cxx/lib${{ matrix.side }}.so
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload diagnostics only
         if: always()
         uses: actions/upload-artifact@v4
@@ -215,7 +224,15 @@ jobs:
               raise SystemExit("static candidate has unhandled import names")
           if any(row["winner_changed"] for row in r["reverse"]):
               raise SystemExit("changed reverse dependency winner requires review")
-          print("Static name closure PASS; multiple providers and module pool require review")
+          expected = {"__dynamic_cast": "libvstdlib.so",
+                      "_ZTVN10__cxxabiv121__vmi_class_type_infoE": "libvstdlib.so",
+                      "strtod": "wrapper_host_table"}
+          overlaps = {(row["consumer"], row["name"]): row["winner"] for row in r["imports"] if row["status"] == "multiple_names"}
+          if overlaps != {(side, symbol): owner for side in ("libclient.so", "libserver.so") for symbol, owner in expected.items()}:
+              raise SystemExit("multiple-provider ownership changed")
+          if r["module_pool"]["headroom"] < 0:
+              raise SystemExit("module pool overflow")
+          print("Static name closure, known provider winners and module pool PASS; ABI unverified")
           PY
       - uses: actions/upload-artifact@v4
         with:
@@ -226,3 +243,86 @@ jobs:
             wide-combined-review.json
             static-cxx-combined-review.json
           if-no-files-found: error
+
+  loader-probe:
+    needs: [source, combined]
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hidden-probe-game-*
+          path: probe-games
+      - uses: actions/download-artifact@v4
+        with:
+          name: hidden-reference-relink-combined
+          path: pair-review
+      - name: Verify Switch build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          packages=(switch-sdl2 switch-mesa switch-libdrm_nouveau switch-zlib switch-ffmpeg)
+          if ! dkp-pacman -Q "${packages[@]}"; then
+            for attempt in 1 2 3; do
+              if dkp-pacman -Syu --noconfirm --needed "${packages[@]}"; then break; fi
+              if [[ "$attempt" == 3 ]]; then exit 1; fi
+              sleep "$((attempt * 10))"
+            done
+          fi
+          dkp-pacman -Q "${packages[@]}"
+      - name: Build non-executing native loader probe
+        shell: bash
+        run: bash tools/nx/android/build-baseline.sh probe "$GITHUB_WORKSPACE/probe-build"
+      - name: Stage only port-built files and verify game hashes
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          SOURCE_RUN: ${{ needs.source.outputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p probe-package/switch/hidden_nx/lib
+          cp probe-build/hidden_nx.nro probe-package/switch/hidden_nx/
+          for side in client server; do
+            cp "probe-games/hidden-probe-game-$side/lib$side.so" probe-package/switch/hidden_nx/lib/
+          done
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path("probe-package")
+          report = json.load(open("pair-review/static-cxx-combined-review.json"))
+          for name, expected in report["candidate_hashes"].items():
+              file = root / "switch/hidden_nx/lib" / name
+              if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
+                  raise SystemExit("candidate artifact hash mismatch: " + name)
+          manifest = json.load(open("tools/nx/android/wrapper-symbol-contract.json"))
+          external = [m for m in manifest["modules"] if m not in report["candidate_hashes"]]
+          (root / "REQUIRED-ENGINE-MODULES.txt").write_text("\n".join(external) + "\n")
+          (root / "BUILD-PROVENANCE.json").write_text(json.dumps({
+              "status": "loader_probe_only_no_guest_execution",
+              "source_sha": os.environ["SOURCE_SHA"], "coverage_run": os.environ["SOURCE_RUN"],
+              "wrapper_sha": os.environ["GITHUB_SHA"], "candidate_hashes": report["candidate_hashes"],
+              "module_pool": report["module_pool"]}, indent=2) + "\n")
+          PY
+          cp LICENSE probe-package/SOURCE-SDK-LICENSE.txt
+          cp probe-build/css-license.txt probe-package/WRAPPER-LICENSE.txt
+          cat > probe-package/README.txt <<'EOF'
+          Hidden-NX development loader probe — NOT a playable build.
+          Extract switch/ onto the SD card. From the pinned Source Engine APK
+          lib/arm64-v8a/ copy ONLY the 23 files in REQUIRED-ENGINE-MODULES.txt
+          to /switch/hidden_nx/lib/. Do not overwrite libclient.so or libserver.so.
+          No Beta 4b, fonts, VPKs or other gameplay data are needed for this probe.
+          Start hidden_nx.nro using full title override, not Album/applet mode.
+          It loads, relocates and maps the modules, does not execute constructors
+          or the Android launcher, then exits. Retrieve /switch/hidden_nx/debug.log.
+          Use a separate test install or back up any existing Hidden-NX files.
+          EOF
+          (cd probe-package && sha256sum switch/hidden_nx/hidden_nx.nro switch/hidden_nx/lib/*.so > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hidden-nx-loader-probe
+          path: probe-package/
+          if-no-files-found: error
+          retention-days: 7
