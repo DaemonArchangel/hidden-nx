@@ -7,6 +7,7 @@ on:
       - 'tools/nx/android/verify-coverage-source.py'
       - 'tools/nx/android/test-verify-coverage-source.py'
       - 'tools/nx/android/raw-loader-audit.py'
+      - 'tools/nx/android/apply-wide-imports.py'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -32,7 +33,7 @@ jobs:
           persist-credentials: false
       - run: |
           python3 tools/nx/android/test-verify-coverage-source.py
-          python3 -m py_compile tools/nx/android/raw-loader-audit.py
+          python3 -m py_compile tools/nx/android/raw-loader-audit.py tools/nx/android/apply-wide-imports.py
 
   source:
     if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -125,6 +126,16 @@ jobs:
             --manifest tools/nx/android/wrapper-symbol-contract.json \
             --reference tools/nx/android/apk-reference-contract.json \
             --output link-diagnostics/raw-loader-review.json
+      - name: Forecast lookup with proposed wide-character wrapper overlay
+        run: |
+          python3 audit-tools/tools/nx/android/apply-wide-imports.py --output candidate-host-imports.json
+          python3 audit-tools/tools/nx/android/raw-loader-audit.py inspect \
+            --engine "$HIDDEN_NX_ENGINE_APK" --game "$HIDDEN_NX_GAME_APK" \
+            --candidate link-diagnostics/work/lib${{ matrix.side }}.so \
+            --module lib${{ matrix.side }}.so \
+            --manifest candidate-host-imports.json \
+            --reference tools/nx/android/apk-reference-contract.json \
+            --output link-diagnostics/wide-loader-review.json
       - name: Upload diagnostics only
         if: always()
         uses: actions/upload-artifact@v4
@@ -136,6 +147,7 @@ jobs:
             link-diagnostics/*.log
             link-diagnostics/reference-provider-plan.json
             link-diagnostics/raw-loader-review.json
+            link-diagnostics/wide-loader-review.json
           if-no-files-found: warn
 
   combined:
@@ -173,10 +185,17 @@ jobs:
             --client pair-inputs/hidden-reference-relink-client/raw-loader-review.json \
             --server pair-inputs/hidden-reference-relink-server/raw-loader-review.json \
             --output raw-combined-review.json
+      - name: Combine proposed wide-character wrapper lookup
+        run: |
+          python3 audit-tools/tools/nx/android/raw-loader-audit.py combine \
+            --client pair-inputs/hidden-reference-relink-client/wide-loader-review.json \
+            --server pair-inputs/hidden-reference-relink-server/wide-loader-review.json \
+            --output wide-combined-review.json
       - uses: actions/upload-artifact@v4
         with:
           name: hidden-reference-relink-combined
           path: |
             combined-reference-review.json
             raw-combined-review.json
+            wide-combined-review.json
           if-no-files-found: error
