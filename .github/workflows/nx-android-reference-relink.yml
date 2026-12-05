@@ -45,7 +45,7 @@ jobs:
           bash -n tools/nx/android/link-game-audit.sh
 
   source:
-    if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && (vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' || contains(github.event.workflow_run.head_commit.message, '[boot-abi-relink]')) && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -150,6 +150,24 @@ jobs:
       - name: Compare pinned static Android C++ runtime
         run: |
           bash audit-tools/tools/nx/android/relink-static-cxx.sh ${{ matrix.side }} link-diagnostics candidate-host-imports.json
+      - name: Verify first-boot interface and module-name fixes
+        if: ${{ hashFiles('tools/nx/android/verify-boot-interface.py') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - "${{ matrix.side }}" <<'PY'
+          import pathlib, sys
+          side = sys.argv[1]
+          b = pathlib.Path(f"link-diagnostics/work/static-cxx/lib{side}.so").read_bytes()
+          for name in (b"soundemittersystem", b"scenefilecache"):
+              if name + b'.so\0' not in b or name + b'".so"\0' in b:
+                  raise SystemExit("bad shared app-system module name: " + repr(name))
+          if side == "server":
+              for version in (b"ServerGameDLL010\0", b"ServerGameDLL012\0", b"ServerGameClients004\0"):
+                  if version not in b:
+                      raise SystemExit("missing interface version: " + repr(version))
+          print("Boot candidate literal names and version registration evidence PASS")
+          PY
       - name: Upload port-generated game module for loader probe only
         uses: actions/upload-artifact@v4
         with:
@@ -257,7 +275,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stage: [probe, constructor]
+        stage: [probe, constructor, boot]
     runs-on: ubuntu-latest
     container: devkitpro/devkita64:latest
     steps:
@@ -314,7 +332,7 @@ jobs:
           external = [m for m in manifest["modules"] if m not in report["candidate_hashes"]]
           (root / "REQUIRED-ENGINE-MODULES.txt").write_text("\n".join(external) + "\n")
           (root / "BUILD-PROVENANCE.json").write_text(json.dumps({
-              "status": ("constructor_probe_no_launcher_entry" if os.environ["PROBE_STAGE"] == "constructor" else "loader_probe_only_no_guest_execution"),
+              "status": {"constructor": "constructor_probe_no_launcher_entry", "probe": "loader_probe_only_no_guest_execution", "boot": "launcher_entry_experimental"}[os.environ["PROBE_STAGE"]],
               "source_sha": os.environ["SOURCE_SHA"], "coverage_run": os.environ["SOURCE_RUN"],
               "wrapper_sha": os.environ["GITHUB_SHA"], "candidate_hashes": report["candidate_hashes"],
               "module_pool": report["module_pool"]}, indent=2) + "\n")
@@ -335,10 +353,18 @@ jobs:
           the last checkpoint if the app crashes.
           Use a separate test install or back up any existing Hidden-NX files.
           EOF
+          if [[ "$PROBE_STAGE" == boot ]]; then
+            git_repo=(git -c "safe.directory=$GITHUB_WORKSPACE" -C "$GITHUB_WORKSPACE")
+            test "$("${git_repo[@]}" rev-parse HEAD)" = "$GITHUB_SHA"
+            test "$("${git_repo[@]}" rev-parse HEAD:game/hidden2013)" = 00b2025481d6614cf0c79feb8f9f8b2d05b19b44
+            "${git_repo[@]}" archive HEAD game/hidden2013 | tar -x --strip-components=1 -C probe-package/switch/hidden_nx
+            cp tools/nx/android/BOOT-TEST.txt probe-package/README.txt
+            printf '\nThis candidate contains newly rebuilt game modules. Replace all three binaries together.\n' >> probe-package/README.txt
+          fi
           (cd probe-package && sha256sum switch/hidden_nx/hidden_nx.nro switch/hidden_nx/lib/*.so > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.stage == 'constructor' && 'hidden-nx-constructor-probe' || 'hidden-nx-loader-probe' }}
+          name: ${{ matrix.stage == 'boot' && 'hidden-nx-boot-test' || matrix.stage == 'constructor' && 'hidden-nx-constructor-probe' || 'hidden-nx-loader-probe' }}
           path: probe-package/
           if-no-files-found: error
           retention-days: 7

@@ -21,6 +21,7 @@ on:
       - 'tools/nx/android/support/**'
       - '.github/workflows/nx-android-sdk-support.yml'
       - 'tools/nx/android/compile-game-probe.sh'
+      - 'tools/nx/android/verify-boot-interface.py'
       - 'tools/nx/android/select-ndk.sh'
       - 'tools/nx/android/test-select-ndk.sh'
       - 'src/**'

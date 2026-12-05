@@ -76,6 +76,14 @@ git -C "$up/engine" fetch --depth=1 --filter=blob:none origin 9f9a2053b7a449ec83
 git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
+# Validate the Android engine interface revision observed on physical hardware.
+if [[ "$side" == server ]]; then
+  ref=87150cc028a77d4a043835613d44bac68466ddba
+  git -C "$up/engine" fetch --depth=1 --filter=blob:none origin "$ref"
+  test "$(git -C "$up/engine" rev-parse FETCH_HEAD)" = "$ref"
+  git -C "$up/engine" show "$ref:public/eiface.h" > "$up/boot-reference-eiface.h"
+  python3 "$root/tools/nx/android/verify-boot-interface.py" "$src/public/eiface.h" "$up/boot-reference-eiface.h" | tee "$out/boot-interface-contract.txt"
+fi
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
 python3 "$root/tools/nx/android/support/adapt-contextsort.py" "$src/public/tier1/UtlSortVector.h"
 sha256sum "$src/public/tier1/UtlSortVector.h" > "$out/contextsort-header-sha256.txt"
@@ -718,7 +726,7 @@ fi
 set -- -std=gnu++17 -O1 -g -fPIC -fsigned-char -fvisibility=hidden -Wno-narrowing -ferror-limit=40 \
   -DPLATFORM_64BITS=1 -DLINUX=1 -D_LINUX=1 -DPOSIX=1 -D_POSIX=1 -DGNUC=1 -DCOMPILER_GCC=1 \
   -DNDEBUG -DHL2MP -DHIDDEN -DNEXT_BOT -DVECTOR -DINCLUDED_STEAM2_USERID_STRUCTS \
-  -DVERSION_SAFE_STEAM_API_INTERFACES -DDISABLE_STEAM=1 '-D_DLL_EXT=".so"' \
+  -DVERSION_SAFE_STEAM_API_INTERFACES -DDISABLE_STEAM=1 -D_DLL_EXT=.so \
   -I"$up/engine/common" -I"$src/common" -I"$src/public" -I"$src/public/tier0" -I"$src/public/tier1" \
   -I"$src/public/tier2" -I"$src/public/vstdlib" -I"$src/game/shared" -I"$src/game/shared/hidden" \
   -I"$src/game/shared/hl2" -I"$src/game/shared/hl2mp" -I"$src/game/shared/econ" \

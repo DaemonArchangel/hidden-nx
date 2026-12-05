@@ -565,6 +565,13 @@ CServerGameDLL g_ServerGameDLL;
 // INTERFACEVERSION_SERVERGAMEDLL_VERSION_8 is compatible with the latest since we're only adding things to the end, so expose that as well.
 //EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CServerGameDLL, IServerGameDLL008, INTERFACEVERSION_SERVERGAMEDLL_VERSION_8, g_ServerGameDLL );
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CServerGameDLL, IServerGameDLL, INTERFACEVERSION_SERVERGAMEDLL, g_ServerGameDLL);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+ // Android engine 87150cc0 uses 010. Its declared virtual layout is a
+ // strict prefix of 012 (only GetWorkshopMap is appended). The coverage
+ // driver verifies this against the exact reported upstream revision.
+ typedef IServerGameDLL IHiddenNXServerGameDLL010;
+ EXPOSE_SINGLE_INTERFACE_GLOBALVAR(CServerGameDLL, IHiddenNXServerGameDLL010, INTERFACEVERSION_SERVERGAMEDLL_VERSION_10, g_ServerGameDLL);
+#endif
 
 // When bumping the version to this interface, check that our assumption is still valid and expose the older version in the same way
 COMPILE_TIME_ASSERT( INTERFACEVERSION_SERVERGAMEDLL_INT == 12 );
