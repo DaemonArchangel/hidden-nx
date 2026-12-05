@@ -37,3 +37,11 @@ refusing to start. Presence checks do not validate every VPK chunk or asset.
 For the public package, third-party data stays external unless redistribution
 permission is established. A complete personal SD-card bundle may be assembled
 from the user's own copies without any installer.
+
+IMPORTANT: This diagnostic is for local, offline testing only. Disconnect the
+Switch from Wi-Fi and Ethernet (airplane mode if handheld). Do not join or host
+network games. The old Android filesystem lacks the newer desktop client write
+protection methods. Equivalent protection is required before network testing or
+release. The wrapper supplies an explicit offline-probe flag; this is NOT a
+network isolation mechanism. Send debug.log, engine.log, and the matching
+Atmosphere crash report from /atmosphere/crash_reports/ if present.

@@ -873,6 +873,11 @@ ISourceVirtualReality *g_pSourceVR = NULL;
 // Input  : engineFactory - 
 // Output : int
 //-----------------------------------------------------------------------------
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+#define HNX_CLIENT_STEP(step) Msg("HNX CLIENT " step "\n")
+#else
+#define HNX_CLIENT_STEP(step) ((void)0)
+#endif
 int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physicsFactory, CGlobalVarsBase *pGlobals )
 {
 #if defined(__ANDROID__) && defined(__aarch64__)
@@ -880,8 +885,10 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
     DeclareCurrentThreadIsMainThread();
     g_VProfCurrentProfile.SetTargetThreadId(ThreadGetCurrentId());
 #endif
+	HNX_CLIENT_STEP("entry");
 	InitCRTMemDebug();
 	MathLib_Init( 2.2f, 2.2f, 0.0f, 2.0f );
+	HNX_CLIENT_STEP("math PASS");
 
 
 #ifdef SIXENSE
@@ -891,21 +898,43 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	// Hook up global variables
 	gpGlobals = pGlobals;
 
+	HNX_CLIENT_STEP("tier1 begin");
 	ConnectTier1Libraries( &appSystemFactory, 1 );
+	HNX_CLIENT_STEP("tier1 PASS");
+	HNX_CLIENT_STEP("tier2 begin");
 	ConnectTier2Libraries( &appSystemFactory, 1 );
+	HNX_CLIENT_STEP("tier2 PASS");
+	HNX_CLIENT_STEP("tier3 begin");
 	ConnectTier3Libraries( &appSystemFactory, 1 );
+	HNX_CLIENT_STEP("tier3 PASS");
 
 	// Client needs to protect from writing files into random locations to avoid becoming a remote-code
 	// execution platform.
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	// The pinned Android VFileSystem022 ends before these desktop SDK methods.
+	// Do not dispatch a virtual call beyond that interface. This is strictly a
+	// local development probe; do not connect to remote servers or publish it.
+	// Restore equivalent write protection before enabling network play.
+	if ( !CommandLine()->FindParm( "-hiddennx-offline-probe" ) )
+	{
+		Warning("Hidden-NX: offline probe flag required; legacy filesystem lacks write protection\n");
+		return false;
+	}
+	HNX_CLIENT_STEP("legacy filesystem write-protection method unavailable (offline probe only)");
+#else
 	if ( g_pFullFileSystem )
 	{
 		g_pFullFileSystem->SetWriteProtectionEnable( true );
 	}
-
-#ifndef NO_STEAM
-	ClientSteamContext().Activate();
 #endif
 
+#ifndef NO_STEAM
+	HNX_CLIENT_STEP("steam context begin");
+	ClientSteamContext().Activate();
+	HNX_CLIENT_STEP("steam context PASS");
+#endif
+
+	HNX_CLIENT_STEP("engine interface queries begin");
 	// We aren't happy unless we get all of our interfaces.
 	// please don't collapse this into one monolithic boolean expression (impossible to debug)
 	if ( (engine = (IVEngineClient *)appSystemFactory( VENGINE_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
@@ -968,8 +997,10 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 		return false;
 #endif
 
+	HNX_CLIENT_STEP("interface queries begin");
 	if (!g_pMatSystemSurface)
 		return false;
+	HNX_CLIENT_STEP("interface queries PASS");
 
 
 	// it's ok if this is NULL. That just means the sourcevr.dll wasn't found
@@ -1003,19 +1034,27 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	s_GaussianRandomStream.AttachToStream( random );
 
 	// Initialize the console variables.
+	HNX_CLIENT_STEP("convar register begin");
 	ConVar_Register( FCVAR_CLIENTDLL );
+	HNX_CLIENT_STEP("convar register PASS");
 
 	g_pcv_ThreadMode = g_pCVar->FindVar( "host_thread_mode" );
 
+	HNX_CLIENT_STEP("initializers begin");
 	if (!Initializer::InitializeAllObjects())
 		return false;
+	HNX_CLIENT_STEP("initializers PASS");
 
+	HNX_CLIENT_STEP("particles begin");
 	if (!ParticleMgr()->Init(MAX_TOTAL_PARTICLES, materials))
 		return false;
+	HNX_CLIENT_STEP("particles PASS");
 
 
+	HNX_CLIENT_STEP("vgui begin");
 	if (!VGui_Startup( appSystemFactory ))
 		return false;
+	HNX_CLIENT_STEP("vgui PASS");
 
 	vgui::VGui_InitMatSysInterfacesList( "ClientDLL", &appSystemFactory, 1 );
 
@@ -1053,16 +1092,26 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	IGameSystem::Add( GetPredictionCopyTester() );
 #endif
 
+	HNX_CLIENT_STEP("mode manager begin");
 	modemanager->Init( );
+	HNX_CLIENT_STEP("mode manager PASS");
 
+	HNX_CLIENT_STEP("viewport begin");
 	g_pClientMode->InitViewport();
+	HNX_CLIENT_STEP("viewport PASS");
 
+	HNX_CLIENT_STEP("HUD begin");
 	gHUD.Init();
+	HNX_CLIENT_STEP("HUD PASS");
 
+	HNX_CLIENT_STEP("client mode begin");
 	g_pClientMode->Init();
+	HNX_CLIENT_STEP("client mode PASS");
 
+	HNX_CLIENT_STEP("game systems begin");
 	if ( !IGameSystem::InitAllSystems() )
 		return false;
+	HNX_CLIENT_STEP("game systems PASS");
 
 	g_pClientMode->Enable();
 
@@ -1071,12 +1120,16 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 		view = ( IViewRender * )&g_DefaultViewRender;
 	}
 
+	HNX_CLIENT_STEP("view begin");
 	view->Init();
+	HNX_CLIENT_STEP("view PASS");
 	vieweffects->Init();
 
 	C_BaseTempEntity::PrecacheTempEnts();
 
+	HNX_CLIENT_STEP("input begin");
 	input->Init_All();
+	HNX_CLIENT_STEP("input PASS");
 
 	VGui_CreateGlobalPanels();
 
@@ -1085,7 +1138,9 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	// Register user messages..
 	CUserMessageRegister::RegisterAll();
 
+	HNX_CLIENT_STEP("voice begin");
 	ClientVoiceMgr_Init();
+	HNX_CLIENT_STEP("voice PASS");
 
 	// Embed voice status icons inside chat element
 	{
@@ -1093,8 +1148,10 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 		GetClientVoiceMgr()->Init( &g_VoiceStatusHelper, parent );
 	}
 
+	HNX_CLIENT_STEP("physics begin");
 	if ( !PhysicsDLLInit( physicsFactory ) )
 		return false;
+	HNX_CLIENT_STEP("physics PASS");
 
 	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetEntitySaveRestoreBlockHandler() );
 	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetPhysSaveRestoreBlockHandler() );
@@ -1102,7 +1159,9 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 
 	ClientWorldFactoryInit();
 
+	HNX_CLIENT_STEP("bone pool begin");
 	C_BaseAnimating::InitBoneSetupThreadPool();
+	HNX_CLIENT_STEP("bone pool PASS");
 
 #if defined( WIN32 ) && !defined( _X360 )
 	// NVNT connect haptics sytem
@@ -1121,11 +1180,16 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 
 	if ( pfnUnsafeCmdLineProcessor )
 	{
+	HNX_CLIENT_STEP("secure launch registration begin");
 		RegisterSecureLaunchProcessFunc( pfnUnsafeCmdLineProcessor );
+	HNX_CLIENT_STEP("secure launch registration PASS");
 	}
 
+	HNX_CLIENT_STEP("Init PASS");
 	return true;
 }
+
+#undef HNX_CLIENT_STEP
 
 bool CHLClient::ReplayInit( CreateInterfaceFn fnReplayFactory )
 {

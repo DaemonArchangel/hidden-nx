@@ -53,6 +53,11 @@ replace("source/main.c", '''  load_modules();
     socketExit();
   armSetTlsRw(native_tls);
   debugPrintf("BOOT PROBE native exit begin\\n");''')
+# Explicitly label this diagnostic; -insecure alone is not a network isolation boundary.
+replace("source/main.c", '  append_arg(cmdline, sizeof(cmdline), config.gamedir);',
+        '''  append_arg(cmdline, sizeof(cmdline), config.gamedir);
+  append_arg(cmdline, sizeof(cmdline), "-hiddennx-offline-probe");
+  append_arg(cmdline, sizeof(cmdline), "-insecure");''')
 replace("source/main.c", 'static void *clock_thread(void *arg) {', '''static pthread_t boot_clock_thread;
 static int boot_clock_started;
 static int boot_clock_stop;

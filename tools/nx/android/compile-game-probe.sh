@@ -77,12 +77,14 @@ git -C "$up/engine" checkout --detach FETCH_HEAD
 test "$(git -C "$up/engine" rev-parse HEAD)" = 9f9a2053b7a449ec8389c3eeaad693aa113396ec
 test -s "$up/engine/common/sse2neon.h"
 # Validate the Android engine interface revision observed on physical hardware.
-if [[ "$side" == server ]]; then
+if [[ "$side" == server || "$side" == client ]]; then
   ref=87150cc028a77d4a043835613d44bac68466ddba
   git -C "$up/engine" fetch --depth=1 --filter=blob:none origin "$ref"
   test "$(git -C "$up/engine" rev-parse FETCH_HEAD)" = "$ref"
   git -C "$up/engine" show "$ref:public/eiface.h" > "$up/boot-reference-eiface.h"
   python3 "$root/tools/nx/android/verify-boot-interface.py" "$src/public/eiface.h" "$up/boot-reference-eiface.h" | tee "$out/boot-interface-contract.txt"
+  git -C "$up/engine" show "$ref:public/filesystem.h" > "$up/boot-reference-filesystem.h"
+  python3 "$root/tools/nx/android/verify-boot-interface.py" --filesystem "$src/public/filesystem.h" "$up/boot-reference-filesystem.h" | tee -a "$out/boot-interface-contract.txt"
 fi
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
 python3 "$root/tools/nx/android/support/adapt-contextsort.py" "$src/public/tier1/UtlSortVector.h"
