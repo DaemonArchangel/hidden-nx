@@ -20,7 +20,7 @@ if sys.argv[2:] not in ([], ["--game-data"]):
     raise SystemExit("unexpected loader probe option")
 p = src / "source/main.c"
 s = p.read_text()
-start = s.index("static void check_data(void) {")
+start = s.index("static int check_required_path(")
 end = s.index("static void load_modules(void) {", start)
 s = s[:start] + '''static void check_data(void) {
   struct stat st;

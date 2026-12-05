@@ -12,13 +12,17 @@ Required external data, obtained from your own authorized copies:
   files/                     Source Engine APK assets/ fonts:
                              dejavusans.ttf, dejavusans-bold.ttf,
                              DroidSansFallback.ttf, LiberationMono-Regular.ttf,
-                             Itim-Regular.otf
+                             Itim-Regular.otf, dejavusans-boldoblique.ttf,
+                             dejavusans-oblique.ttf
   hidden2013/legacy/         Beta 4b content directories (maps, models,
                              materials, sound, scripts, resource, media)
                              as available; no old PC binaries or shaders
-  hl2/                       shared HL2 content, VPK indexes AND chunks
-  hl2mp/                     shared HL2 Deathmatch content, indexes AND chunks
-  platform/                  shared platform data incl. platform_misc_dir.vpk
+  hl2/, hl2mp/, platform/     copy all three content folders from the installed
+                             Steam Source SDK Base 2013 Multiplayer (app 243750,
+                             content depot 243751), not from Beta 4b or APKs.
+                             Include all numbered VPK chunks and loose content.
+                             platform_misc_dir.vpk AND platform_misc_000.vpk.
+                             Android runtime compatibility is not yet verified.
 
 Do not overwrite the two Hidden libraries with donor CS:S libraries.
 Do not replace hidden2013/gameinfo.txt with the old Beta 4b gameinfo.
@@ -27,3 +31,9 @@ No installer or PC program required. Start with full title override (hold R
 on a game), not Album. Report what appears on screen, debug.log, and any
 Atmosphere crash report. A completed first SDL GL swap is not proof of menu
 or correct rendering. Startup and shutdown remain experimental.
+
+Startup logs all known missing required files/directories (DATA MISSING) before
+refusing to start. Presence checks do not validate every VPK chunk or asset.
+For the public package, third-party data stays external unless redistribution
+permission is established. A complete personal SD-card bundle may be assembled
+from the user's own copies without any installer.

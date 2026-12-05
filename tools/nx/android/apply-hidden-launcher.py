@@ -17,32 +17,53 @@ replace("source/config.c",
         'strlcpy_(config.gamedir, "cstrike", sizeof(config.gamedir)); // fixed: cstrike-only port',
         'strlcpy_(config.gamedir, "hidden2013", sizeof(config.gamedir)); // fixed Hidden game directory')
 replace("source/config.h", "#define DEBUG_LOG 0", "#define DEBUG_LOG 1")
-replace("source/main.c", '"cstrike/gameinfo.txt"', '"hidden2013/gameinfo.txt"')
-replace("source/main.c", '"cstrike/steam.inf"', '"hidden2013/steam.inf"')
-replace("source/main.c", '    if (stat(files[i], &st) < 0)',
-        '    if (stat(files[i], &st) < 0 || !S_ISREG(st.st_mode) || st.st_size <= 0)')
-replace("source/main.c", '''  }
+# Replace the complete donor data check, retaining all mandatory dependencies.
+# Report every known absent prerequisite in a single launch.
+p = src / "source/main.c"
+text = p.read_text()
+start = text.index("static void check_data(void) {")
+end = text.index("static void load_modules(void) {", start)
+text = text[:start] + '''static int check_required_path(const char *path, int directory) {
+  struct stat st;
+  if (stat(path, &st) == 0 &&
+      (directory ? S_ISDIR(st.st_mode) : S_ISREG(st.st_mode) && st.st_size > 0))
+    return 0;
+  debugPrintf("DATA MISSING %s/%s (%s required)\\n", config.install_root, path,
+              directory ? "directory" : "nonempty file");
+  return 1;
 }
 
-static void load_modules(void) {''', '''  }
+static void check_data(void) {
+  const char *files[] = {
+    "assets/extras_dir.vpk", "files/dejavusans.ttf",
+    "hidden2013/gameinfo.txt", "hidden2013/steam.inf",
+    "platform/platform_misc_dir.vpk", "platform/platform_misc_000.vpk",
+    "hl2/hl2_misc_dir.vpk", "hl2/hl2_textures_dir.vpk",
+    "hl2/hl2_sound_misc_dir.vpk", "hl2/hl2_sound_vo_english_dir.vpk",
+    "hl2mp/hl2mp_pak_dir.vpk"
+  };
   const char *dirs[] = {
     "hidden2013/legacy/maps", "hidden2013/legacy/models",
-    "hidden2013/legacy/materials", "hidden2013/legacy/sound", "hl2", "hl2mp"
+    "hidden2013/legacy/materials", "hidden2013/legacy/sound", "hl2", "hl2mp", "platform"
   };
-  for (unsigned i = 0; i < sizeof(dirs) / sizeof(*dirs); ++i) {
-    if (stat(dirs[i], &st) < 0 || !S_ISDIR(st.st_mode))
-      fatal_error("Missing directory\\n%s/%s\\nSee Hidden-NX installation instructions.", config.install_root, dirs[i]);
-  }
+  unsigned missing = 0;
+  for (unsigned i = 0; i < sizeof(files) / sizeof(*files); ++i)
+    missing += check_required_path(files[i], 0);
+  for (unsigned i = 0; i < sizeof(dirs) / sizeof(*dirs); ++i)
+    missing += check_required_path(dirs[i], 1);
   for (unsigned i = 0; i < NUM_MODULES; ++i) {
     char path[512];
     snprintf(path, sizeof(path), "lib/%s", module_names[i]);
-    if (stat(path, &st) < 0 || !S_ISREG(st.st_mode) || st.st_size <= 0)
-      fatal_error("Missing engine module\\n%s/%s", config.install_root, path);
+    missing += check_required_path(path, 0);
   }
+  debugPrintf("DATA CHECK missing=%u\\n", missing);
+  if (missing)
+    fatal_error("Missing %u required files or folders.\\nSee debug.log for the complete list.", missing);
   debugPrintf("Hidden-NX startup data presence checks passed\\n");
 }
 
-static void load_modules(void) {''')
+''' + text[end:]
+p.write_text(text)
 replace("source/main.c", '  return !strcmp(arg, "+joystick") ||',
         '  return !strcmp(arg, "-game") || !strcmp(arg, "+joystick") ||')
 replace("source/main.c", '''  chdir(config.install_root);
