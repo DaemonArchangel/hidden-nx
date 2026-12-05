@@ -15,6 +15,9 @@ def replace(path, old, new):
 replace("Makefile", "APP_TITLE\t:=\tHidden-NX (development)",
         "APP_TITLE\t:=\tHidden-NX loader probe")
 # Do not require gameplay data for a non-executing loader experiment.
+# Boot uses the validated loader but retains the full data gate.
+if sys.argv[2:] not in ([], ["--game-data"]):
+    raise SystemExit("unexpected loader probe option")
 p = src / "source/main.c"
 s = p.read_text()
 start = s.index("static void check_data(void) {")
@@ -31,7 +34,8 @@ s = s[:start] + '''static void check_data(void) {
 }
 
 ''' + s[end:]
-p.write_text(s)
+if not sys.argv[2:]:
+    p.write_text(s)
 
 replace("source/so_util.c", '''  if (missing)
     debugPrintf("%s: %d unresolved imports\\n", mod->name, missing);

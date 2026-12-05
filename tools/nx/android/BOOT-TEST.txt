@@ -1,0 +1,29 @@
+Hidden-NX first launcher-entry test — experimental, not a release.
+
+Extract switch/ onto the SD root, merging with /switch/hidden_nx/ from the
+previous successful constructor probe. The two game libraries are the
+exact hardware-tested pair. The package contains only port-built binaries
+and tracked Rebuild files, not third-party engine or legacy content.
+
+Required external data, obtained from your own authorized copies:
+  lib/                       23 unchanged ARM64 engine modules already
+                             installed from source-engine-v1.17.0025.apk
+  assets/extras_dir.vpk      cstrike-1.09_96.apk, assets/extras_dir.vpk
+  files/                     Source Engine APK assets/ fonts:
+                             dejavusans.ttf, dejavusans-bold.ttf,
+                             DroidSansFallback.ttf, LiberationMono-Regular.ttf,
+                             Itim-Regular.otf
+  hidden2013/legacy/         Beta 4b content directories (maps, models,
+                             materials, sound, scripts, resource, media)
+                             as available; no old PC binaries or shaders
+  hl2/                       shared HL2 content, VPK indexes AND chunks
+  hl2mp/                     shared HL2 Deathmatch content, indexes AND chunks
+  platform/                  shared platform data incl. platform_misc_dir.vpk
+
+Do not overwrite the two Hidden libraries with donor CS:S libraries.
+Do not replace hidden2013/gameinfo.txt with the old Beta 4b gameinfo.
+Keep config.txt; do not add forced map or console arguments for first boot.
+No installer or PC program required. Start with full title override (hold R
+on a game), not Album. Report what appears on screen, debug.log, and any
+Atmosphere crash report. A completed first SDL GL swap is not proof of menu
+or correct rendering. Startup and shutdown remain experimental.

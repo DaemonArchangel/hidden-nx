@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   cache-regression:
     runs-on: ubuntu-latest
@@ -39,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, candidate, hidden, exitprobe]
+        variant: [baseline, candidate, hidden, exitprobe, boot]
     steps:
       - uses: actions/checkout@v4
       - name: Verify or install Switch dependencies
@@ -69,8 +70,45 @@ jobs:
       - name: Upload NRO
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.variant == 'exitprobe' && 'hidden-nx-exit-probe-nro' || format('css-nx-adoption-{0}', matrix.variant) }}
+          name: ${{ matrix.variant == 'boot' && 'hidden-nx-boot-nro' || matrix.variant == 'exitprobe' && 'hidden-nx-exit-probe-nro' || format('css-nx-adoption-{0}', matrix.variant) }}
           path: nx-baseline/*.nro
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retrieve the exact hardware-tested game modules
+        if: matrix.variant == 'boot'
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47475137561
+          name: hidden-nx-constructor-probe
+          path: tested-game-pair
+      - name: Stage drag-and-drop boot test
+        if: matrix.variant == 'boot'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:game/hidden2013)" = 00b2025481d6614cf0c79feb8f9f8b2d05b19b44
+          mkdir -p boot-package/switch/hidden_nx/lib
+          cp nx-baseline/hidden_nx.nro boot-package/switch/hidden_nx/
+          cp tested-game-pair/switch/hidden_nx/lib/lib{client,server}.so boot-package/switch/hidden_nx/lib/
+          cd boot-package/switch/hidden_nx
+          printf '%s  %s\n' \
+            5600cdc0e01d7fe2e51cda19bc971b9f19749eca2666c7d612fa6cf2998dc0f2 lib/libclient.so \
+            e8ae68329dbc71163d9b6c1fec4fcafbec4335e33cfa7c1625048e3769c86a27 lib/libserver.so | sha256sum -c -
+          cd ../../..
+          git archive HEAD game/hidden2013 | tar -x --strip-components=1 -C boot-package/switch/hidden_nx
+          cp tested-game-pair/REQUIRED-ENGINE-MODULES.txt boot-package/
+          cp tested-game-pair/BUILD-PROVENANCE.json boot-package/GAME-PROVENANCE.json
+          cp tested-game-pair/SOURCE-SDK-LICENSE.txt tested-game-pair/WRAPPER-LICENSE.txt boot-package/
+          printf '%s\n' "$GITHUB_SHA" > boot-package/BOOT-WRAPPER-REVISION.txt
+          cp tools/nx/android/BOOT-TEST.txt boot-package/README.txt
+          (cd boot-package && sha256sum switch/hidden_nx/hidden_nx.nro switch/hidden_nx/lib/*.so > SHA256SUMS.txt)
+      - name: Upload boot test package
+        if: matrix.variant == 'boot'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-nx-boot-test
+          path: boot-package/
           if-no-files-found: error
           retention-days: 7
       - name: Upload diagnostics
@@ -82,4 +120,5 @@ jobs:
             nx-baseline/*.txt
             nx-baseline/*.log
             nx-baseline/*.map
+            nx-baseline/*.elf
           if-no-files-found: warn
