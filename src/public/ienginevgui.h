@@ -52,10 +52,19 @@ public:
 
 	virtual bool			IsGameUIVisible() = 0;
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+	// Android 001 does not expose Steam Workshop. No virtual slot may be added.
+	bool GetWorkshopMap( uint32 uIndex, WorkshopMapDesc_t *pDesc ) { (void)uIndex; (void)pDesc; return false; }
+#else
 	virtual bool			GetWorkshopMap( uint32 uIndex, WorkshopMapDesc_t *pDesc ) = 0;
+#endif
 };
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+#define VENGINE_VGUI_VERSION		"VEngineVGui001"
+#else
 #define VENGINE_VGUI_VERSION		"VEngineVGui002"
+#endif
 #define VENGINE_VGUI_VERSION_OLD	"VEngineVGui001"
 
 #if defined(_STATIC_LINKED) && defined(CLIENT_DLL)

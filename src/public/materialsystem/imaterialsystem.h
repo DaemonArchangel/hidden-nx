@@ -72,7 +72,11 @@ typedef uint64 VertexFormat_t;
 //                     very judiciously since we need to audit them when merging to SDK branch either way.
 //
 // misyl: unfrogged this interface to be compatible, added MATERIAL_SYSTEM_INTERFACE_VERSION_OLD for sdk 2013 compat.
+#if defined(__ANDROID__) && defined(__aarch64__)
+#define MATERIAL_SYSTEM_INTERFACE_VERSION "VMaterialSystem081"
+#else
 #define MATERIAL_SYSTEM_INTERFACE_VERSION "VMaterialSystem082"
+#endif
 #define MATERIAL_SYSTEM_INTERFACE_VERSION_OLD "VMaterialSystem080"
 
 #ifdef POSIX
@@ -879,6 +883,12 @@ public:
 	// Material and texture management
 	//---------------------------------------------------------
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+	// V081 places these two methods here, not at the end of the vtable.
+	virtual void				SuspendTextureStreaming( ) = 0;
+	virtual void				ResumeTextureStreaming( ) = 0;
+#endif
+
 	// uncache all materials. .  good for forcing reload of materials.
 	virtual void				UncacheAllMaterials( ) = 0;
 
@@ -1162,12 +1172,18 @@ public:
 	// Performs final verification of all compositor templates (after they've all been initially loaded).
 	virtual bool				VerifyTextureCompositorTemplates( ) = 0;
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+	// The pinned Android renderer is TOGL over OpenGL ES. V081 has no
+	// GetRenderBackend virtual slot; this query is compile-time local.
+	RenderBackend_t GetRenderBackend() const { return RENDER_BACKEND_TOGL; }
+#else
 	virtual RenderBackend_t		GetRenderBackend() const = 0;
 
 	// Stop attempting to stream in textures in response to usage.  Useful for phases such as loading or other explicit
 	// operations that shouldn't take usage of textures as a signal to stream them in at full rez.
 	virtual void				SuspendTextureStreaming() = 0;
 	virtual void				ResumeTextureStreaming() = 0;
+#endif
 };
 
 extern IMaterialSystem *materials;

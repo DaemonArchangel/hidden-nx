@@ -50,10 +50,36 @@ def verify_filesystem(hidden, donor):
         print(name, "ordered virtual declarations PASS", len(older), len(newer))
     print("Pinned Android VFileSystem022 lacks both desktop write protection methods")
 
+def android_header(text):
+    # Select only the explicit Android ARM64 compatibility blocks added here.
+    # Other conditional declarations remain identical in both inputs.
+    pattern = r"(?m)^#if defined\(__ANDROID__\) && defined\(__aarch64__\)\n([\s\S]*?)(?:^#else\n([\s\S]*?))?^#endif[ \t]*$"
+    return re.sub(pattern, lambda m: m.group(1), text)
+
+def verify_render(hidden, donor, name, macro, version):
+    selected = android_header(hidden)
+    for text in (selected, donor):
+        if not re.search(r'#define\s+' + macro + r'\s+"' + version + r'"', text):
+            raise ValueError("unexpected interface version: " + name)
+    newer = filesystem_virtuals(selected, name)
+    older = filesystem_virtuals(donor, name)
+    if newer != older:
+        raise ValueError("unexpected ordered virtual declarations: " + name)
+    print(name, version, "ordered virtual declarations PASS", len(older))
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("hidden", type=pathlib.Path)
     p.add_argument("donor", type=pathlib.Path)
-    p.add_argument("--filesystem", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--filesystem", action="store_true")
+    mode.add_argument("--vgui", action="store_true")
+    mode.add_argument("--material", action="store_true")
     args = p.parse_args()
-    (verify_filesystem if args.filesystem else verify)(args.hidden.read_text(), args.donor.read_text())
+    hidden, donor = args.hidden.read_text(), args.donor.read_text()
+    if args.vgui:
+        verify_render(hidden, donor, "IEngineVGui", "VENGINE_VGUI_VERSION", "VEngineVGui001")
+    elif args.material:
+        verify_render(hidden, donor, "IMaterialSystem", "MATERIAL_SYSTEM_INTERFACE_VERSION", "VMaterialSystem081")
+    else:
+        (verify_filesystem if args.filesystem else verify)(hidden, donor)

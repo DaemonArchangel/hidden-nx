@@ -875,8 +875,17 @@ ISourceVirtualReality *g_pSourceVR = NULL;
 //-----------------------------------------------------------------------------
 #if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
 #define HNX_CLIENT_STEP(step) Msg("HNX CLIENT " step "\n")
+static void *HnxClientQuery( CreateInterfaceFn factory, const char *name, int *rc )
+{
+	Msg("HNX CLIENT query begin %s\n", name);
+	void *result = factory(name, rc);
+	Msg("HNX CLIENT query %s %s (%p)\n", name, result ? "PASS" : "MISSING", result);
+	return result;
+}
+#define HNX_CLIENT_QUERY(name, rc) HnxClientQuery(appSystemFactory, name, rc)
 #else
 #define HNX_CLIENT_STEP(step) ((void)0)
+#define HNX_CLIENT_QUERY(name, rc) appSystemFactory(name, rc)
 #endif
 int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physicsFactory, CGlobalVarsBase *pGlobals )
 {
@@ -907,6 +916,15 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	HNX_CLIENT_STEP("tier3 begin");
 	ConnectTier3Libraries( &appSystemFactory, 1 );
 	HNX_CLIENT_STEP("tier3 PASS");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX CLIENT tier pointers materials=%p hardware=%p mdlcache=%p surface=%p\n",
+	    (void*)materials, (void*)g_pMaterialSystemHardwareConfig, (void*)mdlcache, (void*)g_pMatSystemSurface);
+	if (!materials)
+	{
+		Warning("HNX CLIENT required material system missing\n");
+		return false;
+	}
+#endif
 
 	// Client needs to protect from writing files into random locations to avoid becoming a remote-code
 	// execution platform.
@@ -937,75 +955,81 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	HNX_CLIENT_STEP("engine interface queries begin");
 	// We aren't happy unless we get all of our interfaces.
 	// please don't collapse this into one monolithic boolean expression (impossible to debug)
-	if ( (engine = (IVEngineClient *)appSystemFactory( VENGINE_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (engine = (IVEngineClient *)HNX_CLIENT_QUERY( VENGINE_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (modelrender = (IVModelRender *)appSystemFactory( VENGINE_HUDMODEL_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (modelrender = (IVModelRender *)HNX_CLIENT_QUERY( VENGINE_HUDMODEL_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (effects = (IVEfx *)appSystemFactory( VENGINE_EFFECTS_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (effects = (IVEfx *)HNX_CLIENT_QUERY( VENGINE_EFFECTS_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (enginetrace = (IEngineTrace *)appSystemFactory( INTERFACEVERSION_ENGINETRACE_CLIENT, NULL )) == NULL )
+	if ( (enginetrace = (IEngineTrace *)HNX_CLIENT_QUERY( INTERFACEVERSION_ENGINETRACE_CLIENT, NULL )) == NULL )
 		return false;
-	if ( (render = (IVRenderView *)appSystemFactory( VENGINE_RENDERVIEW_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (render = (IVRenderView *)HNX_CLIENT_QUERY( VENGINE_RENDERVIEW_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (debugoverlay = (IVDebugOverlay *)appSystemFactory( VDEBUG_OVERLAY_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (debugoverlay = (IVDebugOverlay *)HNX_CLIENT_QUERY( VDEBUG_OVERLAY_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (datacache = (IDataCache*)appSystemFactory(DATACACHE_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (datacache = (IDataCache*)HNX_CLIENT_QUERY( DATACACHE_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
 	if ( !mdlcache )
+	{
+		HNX_CLIENT_STEP("mdlcache MISSING");
 		return false;
-	if ( (modelinfo = (IVModelInfoClient *)appSystemFactory(VMODELINFO_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
+	}
+	if ( (modelinfo = (IVModelInfoClient *)HNX_CLIENT_QUERY( VMODELINFO_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (enginevgui = (IEngineVGui *)appSystemFactory(VENGINE_VGUI_VERSION, NULL )) == NULL )
+	if ( (enginevgui = (IEngineVGui *)HNX_CLIENT_QUERY( VENGINE_VGUI_VERSION, NULL )) == NULL )
 		return false;
-	if ( (networkstringtable = (INetworkStringTableContainer *)appSystemFactory(INTERFACENAME_NETWORKSTRINGTABLECLIENT,NULL)) == NULL )
+	if ( (networkstringtable = (INetworkStringTableContainer *)HNX_CLIENT_QUERY( INTERFACENAME_NETWORKSTRINGTABLECLIENT, NULL )) == NULL )
 		return false;
-	if ( (::partition = (ISpatialPartition *)appSystemFactory(INTERFACEVERSION_SPATIALPARTITION, NULL)) == NULL )
+	if ( (::partition = (ISpatialPartition *)HNX_CLIENT_QUERY( INTERFACEVERSION_SPATIALPARTITION, NULL )) == NULL )
 		return false;
-	if ( (shadowmgr = (IShadowMgr *)appSystemFactory(ENGINE_SHADOWMGR_INTERFACE_VERSION, NULL)) == NULL )
+	if ( (shadowmgr = (IShadowMgr *)HNX_CLIENT_QUERY( ENGINE_SHADOWMGR_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (staticpropmgr = (IStaticPropMgrClient *)appSystemFactory(INTERFACEVERSION_STATICPROPMGR_CLIENT, NULL)) == NULL )
+	if ( (staticpropmgr = (IStaticPropMgrClient *)HNX_CLIENT_QUERY( INTERFACEVERSION_STATICPROPMGR_CLIENT, NULL )) == NULL )
 		return false;
-	if ( (enginesound = (IEngineSound *)appSystemFactory(IENGINESOUND_CLIENT_INTERFACE_VERSION, NULL)) == NULL )
+	if ( (enginesound = (IEngineSound *)HNX_CLIENT_QUERY( IENGINESOUND_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (filesystem = (IFileSystem *)appSystemFactory(FILESYSTEM_INTERFACE_VERSION, NULL)) == NULL )
+	if ( (filesystem = (IFileSystem *)HNX_CLIENT_QUERY( FILESYSTEM_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (random = (IUniformRandomStream *)appSystemFactory(VENGINE_CLIENT_RANDOM_INTERFACE_VERSION, NULL)) == NULL )
+	if ( (random = (IUniformRandomStream *)HNX_CLIENT_QUERY( VENGINE_CLIENT_RANDOM_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (gameuifuncs = (IGameUIFuncs * )appSystemFactory( VENGINE_GAMEUIFUNCS_VERSION, NULL )) == NULL )
+	if ( (gameuifuncs = (IGameUIFuncs * )HNX_CLIENT_QUERY( VENGINE_GAMEUIFUNCS_VERSION, NULL )) == NULL )
 		return false;
-	if ( (gameeventmanager = (IGameEventManager2 *)appSystemFactory(INTERFACEVERSION_GAMEEVENTSMANAGER2,NULL)) == NULL )
+	if ( (gameeventmanager = (IGameEventManager2 *)HNX_CLIENT_QUERY( INTERFACEVERSION_GAMEEVENTSMANAGER2, NULL )) == NULL )
 		return false;
-	if ( (soundemitterbase = (ISoundEmitterSystemBase *)appSystemFactory(SOUNDEMITTERSYSTEM_INTERFACE_VERSION, NULL)) == NULL )
+	if ( (soundemitterbase = (ISoundEmitterSystemBase *)HNX_CLIENT_QUERY( SOUNDEMITTERSYSTEM_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (inputsystem = (IInputSystem *)appSystemFactory(INPUTSYSTEM_INTERFACE_VERSION, NULL)) == NULL )
+	if ( (inputsystem = (IInputSystem *)HNX_CLIENT_QUERY( INPUTSYSTEM_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( (scenefilecache = (ISceneFileCache *)appSystemFactory( SCENE_FILE_CACHE_INTERFACE_VERSION, NULL )) == NULL )
+	if ( (scenefilecache = (ISceneFileCache *)HNX_CLIENT_QUERY( SCENE_FILE_CACHE_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( IsX360() && (xboxsystem = (IXboxSystem *)appSystemFactory( XBOXSYSTEM_INTERFACE_VERSION, NULL )) == NULL )
+	if ( IsX360() && (xboxsystem = (IXboxSystem *)HNX_CLIENT_QUERY( XBOXSYSTEM_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( IsX360() && (matchmaking = (IMatchmaking *)appSystemFactory( VENGINE_MATCHMAKING_VERSION, NULL )) == NULL )
+	if ( IsX360() && (matchmaking = (IMatchmaking *)HNX_CLIENT_QUERY( VENGINE_MATCHMAKING_VERSION, NULL )) == NULL )
 		return false;
 #ifndef _XBOX
-	if ( ( gamestatsuploader = (IUploadGameStats *)appSystemFactory( INTERFACEVERSION_UPLOADGAMESTATS, NULL )) == NULL )
+	if ( ( gamestatsuploader = (IUploadGameStats *)HNX_CLIENT_QUERY( INTERFACEVERSION_UPLOADGAMESTATS, NULL )) == NULL )
 		return false;
 #endif
 
 #if defined( REPLAY_ENABLED )
-	if ( IsPC() && (g_pEngineReplay = (IEngineReplay *)appSystemFactory( ENGINE_REPLAY_INTERFACE_VERSION, NULL )) == NULL )
+	if ( IsPC() && (g_pEngineReplay = (IEngineReplay *)HNX_CLIENT_QUERY( ENGINE_REPLAY_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
-	if ( IsPC() && (g_pEngineClientReplay = (IEngineClientReplay *)appSystemFactory( ENGINE_REPLAY_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
+	if ( IsPC() && (g_pEngineClientReplay = (IEngineClientReplay *)HNX_CLIENT_QUERY( ENGINE_REPLAY_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
 		return false;
 #endif
 
 	HNX_CLIENT_STEP("interface queries begin");
 	if (!g_pMatSystemSurface)
+	{
+		HNX_CLIENT_STEP("material surface MISSING");
 		return false;
+	}
 	HNX_CLIENT_STEP("interface queries PASS");
 
 
 	// it's ok if this is NULL. That just means the sourcevr.dll wasn't found
 	if ( CommandLine()->CheckParm( "-vr" ) )
-		g_pSourceVR = (ISourceVirtualReality *)appSystemFactory(SOURCE_VIRTUAL_REALITY_INTERFACE_VERSION, NULL);
+		g_pSourceVR = (ISourceVirtualReality *)HNX_CLIENT_QUERY( SOURCE_VIRTUAL_REALITY_INTERFACE_VERSION, NULL );
 
 	factorylist_t factories;
 	factories.appSystemFactory = appSystemFactory;
@@ -1025,10 +1049,13 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 		g_MakingDevShots = true;
 
 	// Not fatal if the material system stub isn't around.
-	materials_stub = (IMaterialSystemStub*)appSystemFactory( MATERIAL_SYSTEM_STUB_INTERFACE_VERSION, NULL );
+	materials_stub = (IMaterialSystemStub*)HNX_CLIENT_QUERY( MATERIAL_SYSTEM_STUB_INTERFACE_VERSION, NULL );
 
 	if( !g_pMaterialSystemHardwareConfig )
+	{
+		HNX_CLIENT_STEP("hardware config MISSING");
 		return false;
+	}
 
 	// Hook up the gaussian random number generator
 	s_GaussianRandomStream.AttachToStream( random );
@@ -1189,6 +1216,7 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CreateInterfaceFn physi
 	return true;
 }
 
+#undef HNX_CLIENT_QUERY
 #undef HNX_CLIENT_STEP
 
 bool CHLClient::ReplayInit( CreateInterfaceFn fnReplayFactory )

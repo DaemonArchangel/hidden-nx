@@ -85,6 +85,10 @@ if [[ "$side" == server || "$side" == client ]]; then
   python3 "$root/tools/nx/android/verify-boot-interface.py" "$src/public/eiface.h" "$up/boot-reference-eiface.h" | tee "$out/boot-interface-contract.txt"
   git -C "$up/engine" show "$ref:public/filesystem.h" > "$up/boot-reference-filesystem.h"
   python3 "$root/tools/nx/android/verify-boot-interface.py" --filesystem "$src/public/filesystem.h" "$up/boot-reference-filesystem.h" | tee -a "$out/boot-interface-contract.txt"
+  git -C "$up/engine" show "$ref:public/ienginevgui.h" > "$up/boot-reference-ienginevgui.h"
+  git -C "$up/engine" show "$ref:public/materialsystem/imaterialsystem.h" > "$up/boot-reference-imaterialsystem.h"
+  python3 "$root/tools/nx/android/verify-boot-interface.py" --vgui "$src/public/ienginevgui.h" "$up/boot-reference-ienginevgui.h" | tee -a "$out/boot-interface-contract.txt"
+  python3 "$root/tools/nx/android/verify-boot-interface.py" --material "$src/public/materialsystem/imaterialsystem.h" "$up/boot-reference-imaterialsystem.h" | tee -a "$out/boot-interface-contract.txt"
 fi
 sha256sum "$up/engine/common/sse2neon.h" > "$out/simd-header-sha256.txt"
 python3 "$root/tools/nx/android/support/adapt-contextsort.py" "$src/public/tier1/UtlSortVector.h"
