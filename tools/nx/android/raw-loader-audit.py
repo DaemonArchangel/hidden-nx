@@ -16,6 +16,20 @@ def elf(data):
     # GNU version decorations printed by readelf are not bytes in st_name.
     if data[:6] != b"\x7fELF\x02\x01" or struct.unpack_from("<HH", data, 16) != (3, 183):
         raise ValueError("expected AArch64 little-endian ET_DYN")
+    phoff = struct.unpack_from("<Q", data, 32)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 54)
+    if phentsize != 56 or not phnum or phoff + phnum * phentsize > len(data):
+        raise ValueError("unsupported program headers")
+    ends = []
+    for i in range(phnum):
+        typ, flags, pos, va, pa, filesz, memsz, align = struct.unpack_from("<IIQQQQQQ", data, phoff + i * phentsize)
+        if typ == 1:
+            if filesz > memsz or pos + filesz > len(data):
+                raise ValueError("invalid load segment")
+            ends.append(va + memsz)
+    if not ends:
+        raise ValueError("no PT_LOAD")
+    load_bytes = (max(ends) + 4095) & ~4095
     off = struct.unpack_from("<Q", data, 40)[0]
     entsize, count, strings = struct.unpack_from("<HHH", data, 58)
     if entsize != 64 or not count or strings >= count:
@@ -68,7 +82,7 @@ def elf(data):
             label = RELOCATIONS[typ]
             row["relocations"][label] = row["relocations"].get(label, 0) + 1
             row["nonzero_addends"] += bool(addend)
-    return {"exports": exports, "imports": list(imports.values())}
+    return {"exports": exports, "imports": list(imports.values()), "load_bytes": load_bytes}
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -127,6 +141,8 @@ def inspect(args):
               "reference_game_sha256": ref["game"]["sha256"],
               "wrapper_revision": manifest["revision"], "modules": manifest["modules"],
               "host_manifest_sha256": digest(args.manifest.read_bytes()),
+              "unchanged_load_bytes": {n: m["load_bytes"] for n, m in unchanged.items()},
+              "candidate_load_bytes": candidate["load_bytes"],
               "imports": rows, "reverse": reverse, "exports": sorted(candidate["exports"])}
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(module, "raw relocated import names:", len(rows), "reverse review rows:", len(reverse))
@@ -135,7 +151,7 @@ def combine(args):
     reports = [json.loads(p.read_text()) for p in (args.client, args.server)]
     if [r["module"] for r in reports] != list(SIDES):
         raise ValueError("wrong candidate roles")
-    for key in ("reference_engine_sha256", "reference_game_sha256", "wrapper_revision", "modules", "host_manifest_sha256"):
+    for key in ("reference_engine_sha256", "reference_game_sha256", "wrapper_revision", "modules", "host_manifest_sha256", "unchanged_load_bytes"):
         if reports[0][key] != reports[1][key]:
             raise ValueError("inconsistent reports: " + key)
     exports = {r["module"]: set(r["exports"]) for r in reports}
@@ -164,12 +180,19 @@ def combine(args):
     counts = dict(Counter(r["status"] for r in rows))
     print("Raw candidate relocation lookup:", json.dumps(counts, sort_keys=True))
     for row in rows:
+        if row["status"] == "multiple_names":
+            print("RAW MULTIPLE", row["consumer"], row["name"], "winner", row["winner"], "owners", row["owners"])
         if row["status"].startswith("missing"):
             print("RAW MISSING", row["consumer"], row["name"], row["status"], row["relocations"])
     for row in reverse.values():
         if row["winner_changed"]:
             print("RAW REVERSE CHANGE", row["consumer"], row["name"], row["original_winner"], "->", row["winner"])
+    load_sizes = {**reports[0]["unchanged_load_bytes"], **{r["module"]: r["candidate_load_bytes"] for r in reports}}
+    total = sum(load_sizes.values())
+    reserve = 128 * 1024 * 1024
+    print("MODULE POOL", total, "bytes required;", reserve, "bytes reserved;", reserve - total, "bytes headroom")
     args.output.write_text(json.dumps({"status": "raw_name_review_not_runtime_abi",
+        "module_pool": {"load_bytes": load_sizes, "total": total, "reserve": reserve, "headroom": reserve - total},
         "counts": counts, "imports": rows, "reverse": list(reverse.values()),
         "candidate_hashes": {r["module"]: r["candidate_sha256"] for r in reports},
         "wrapper_revision": reports[0]["wrapper_revision"],

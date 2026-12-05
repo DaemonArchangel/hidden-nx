@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, candidate]
+        variant: [baseline, candidate, hidden]
     steps:
       - uses: actions/checkout@v4
       - name: Verify or install Switch dependencies
@@ -63,14 +63,14 @@ jobs:
           fi
           dkp-pacman -Q "${packages[@]}"
           test -x "$DEVKITPRO/devkitA64/bin/aarch64-none-elf-g++"
-      - name: Build pinned CS:S wrapper
+      - name: Build pinned wrapper variant
         shell: bash
         run: bash tools/nx/android/build-baseline.sh ${{ matrix.variant }} "$GITHUB_WORKSPACE/nx-baseline"
       - name: Upload NRO
         uses: actions/upload-artifact@v4
         with:
           name: css-nx-adoption-${{ matrix.variant }}
-          path: nx-baseline/css_nx.nro
+          path: nx-baseline/*.nro
           if-no-files-found: error
           retention-days: 7
       - name: Upload diagnostics

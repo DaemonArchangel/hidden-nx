@@ -205,6 +205,18 @@ jobs:
             --client pair-inputs/hidden-reference-relink-client/static-cxx-loader-review.json \
             --server pair-inputs/hidden-reference-relink-server/static-cxx-loader-review.json \
             --output static-cxx-combined-review.json
+      - name: Require static candidate name closure (not runtime admission)
+        run: |
+          python3 - <<'PY'
+          import json
+          r = json.load(open("static-cxx-combined-review.json"))
+          counts = r["counts"]
+          if counts.get("missing_strong", 0) or counts.get("missing_weak", 0):
+              raise SystemExit("static candidate has unhandled import names")
+          if any(row["winner_changed"] for row in r["reverse"]):
+              raise SystemExit("changed reverse dependency winner requires review")
+          print("Static name closure PASS; multiple providers and module pool require review")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: hidden-reference-relink-combined
