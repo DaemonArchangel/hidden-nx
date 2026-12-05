@@ -3,7 +3,7 @@ set -euo pipefail
 mode="$1"
 out="$(realpath -m "$2")"
 repo="$(cd "$(dirname "$0")/../../.." && pwd)"
-case "$mode" in baseline|candidate|hidden|probe) ;; *) exit 2;; esac
+case "$mode" in baseline|candidate|hidden|probe|constructor) ;; *) exit 2;; esac
 mkdir -p "$out"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -28,11 +28,14 @@ if [[ "$mode" != baseline ]]; then
   python3 "$repo/tools/nx/android/apply-hl2-improvements.py" "$src" "$hl2" | tee "$out/overlay.log"
   python3 "$repo/tools/nx/android/apply-tls-generation.py" "$src" | tee -a "$out/overlay.log"
   python3 "$repo/tools/nx/android/apply-wide-imports.py" --source "$src" --output "$out/candidate-host-imports.json" | tee -a "$out/overlay.log"
-  if [[ "$mode" == hidden || "$mode" == probe ]]; then
+  if [[ "$mode" == hidden || "$mode" == probe || "$mode" == constructor ]]; then
     python3 "$repo/tools/nx/android/apply-hidden-launcher.py" "$src" | tee -a "$out/overlay.log"
   fi
-  if [[ "$mode" == probe ]]; then
+  if [[ "$mode" == probe || "$mode" == constructor ]]; then
     python3 "$repo/tools/nx/android/apply-loader-probe.py" "$src" | tee -a "$out/overlay.log"
+  fi
+  if [[ "$mode" == constructor ]]; then
+    python3 "$repo/tools/nx/android/apply-constructor-probe.py" "$src" | tee -a "$out/overlay.log"
   fi
   git -C "$src" diff > "$out/overlay.diff.txt"
   git -C "$src" status --short >> "$out/overlay.log"
@@ -63,7 +66,13 @@ if missing or not set(wide).issubset(manifest["host_imports"]):
 print("24 native wide-character symbols verified in Switch ELF")
 PY
 fi
-if [[ "$mode" == probe ]]; then
+if [[ "$mode" == constructor ]]; then
+  cp "$src/css_nx.nro" "$out/hidden_nx.nro"
+  "$prefix"strings "$src/css_nx.elf" > "$out/launcher-strings.txt"
+  grep -Fq "INIT PROBE COMPLETE" "$out/launcher-strings.txt"
+  grep -Fq "INIT PROBE ctor begin" "$out/launcher-strings.txt"
+  grep -Fxq "/switch/hidden_nx" "$out/launcher-strings.txt"
+elif [[ "$mode" == probe ]]; then
   cp "$src/css_nx.nro" "$out/hidden_nx.nro"
   "$prefix"strings "$src/css_nx.elf" > "$out/launcher-strings.txt"
   grep -Fq "PROBE COMPLETE" "$out/launcher-strings.txt"

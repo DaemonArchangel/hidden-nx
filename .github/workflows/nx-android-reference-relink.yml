@@ -11,6 +11,7 @@ on:
       - 'tools/nx/android/relink-static-cxx.sh'
       - 'tools/nx/android/optional-memfd.inc'
       - 'tools/nx/android/apply-loader-probe.py'
+      - 'tools/nx/android/apply-constructor-probe.py'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -246,6 +247,10 @@ jobs:
 
   loader-probe:
     needs: [source, combined]
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [probe, constructor]
     runs-on: ubuntu-latest
     container: devkitpro/devkita64:latest
     steps:
@@ -274,13 +279,14 @@ jobs:
             done
           fi
           dkp-pacman -Q "${packages[@]}"
-      - name: Build non-executing native loader probe
+      - name: Build native hardware diagnostic
         shell: bash
-        run: bash tools/nx/android/build-baseline.sh probe "$GITHUB_WORKSPACE/probe-build"
+        run: bash tools/nx/android/build-baseline.sh ${{ matrix.stage }} "$GITHUB_WORKSPACE/probe-build"
       - name: Stage only port-built files and verify game hashes
         env:
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
           SOURCE_RUN: ${{ needs.source.outputs.run_id }}
+          PROBE_STAGE: ${{ matrix.stage }}
         shell: bash
         run: |
           set -euo pipefail
@@ -301,7 +307,7 @@ jobs:
           external = [m for m in manifest["modules"] if m not in report["candidate_hashes"]]
           (root / "REQUIRED-ENGINE-MODULES.txt").write_text("\n".join(external) + "\n")
           (root / "BUILD-PROVENANCE.json").write_text(json.dumps({
-              "status": "loader_probe_only_no_guest_execution",
+              "status": ("constructor_probe_no_launcher_entry" if os.environ["PROBE_STAGE"] == "constructor" else "loader_probe_only_no_guest_execution"),
               "source_sha": os.environ["SOURCE_SHA"], "coverage_run": os.environ["SOURCE_RUN"],
               "wrapper_sha": os.environ["GITHUB_SHA"], "candidate_hashes": report["candidate_hashes"],
               "module_pool": report["module_pool"]}, indent=2) + "\n")
@@ -309,20 +315,23 @@ jobs:
           cp LICENSE probe-package/SOURCE-SDK-LICENSE.txt
           cp probe-build/css-license.txt probe-package/WRAPPER-LICENSE.txt
           cat > probe-package/README.txt <<'EOF'
-          Hidden-NX development loader probe — NOT a playable build.
+          Hidden-NX development diagnostic — NOT a playable build.
           Extract switch/ onto the SD card. From the pinned Source Engine APK
           lib/arm64-v8a/ copy ONLY the 23 files in REQUIRED-ENGINE-MODULES.txt
           to /switch/hidden_nx/lib/. Do not overwrite libclient.so or libserver.so.
           No Beta 4b, fonts, VPKs or other gameplay data are needed for this probe.
           Start hidden_nx.nro using full title override, not Album/applet mode.
-          It loads, relocates and maps the modules, does not execute constructors
-          or the Android launcher, then exits. Retrieve /switch/hidden_nx/debug.log.
+          This package loads, relocates and maps all modules. The constructor
+          variant additionally initializes TLS/JNI/proc compatibility and runs
+          init arrays, logging each call. Neither variant enters the Android
+          launcher or gameplay. Retrieve /switch/hidden_nx/debug.log, including
+          the last checkpoint if the app crashes.
           Use a separate test install or back up any existing Hidden-NX files.
           EOF
           (cd probe-package && sha256sum switch/hidden_nx/hidden_nx.nro switch/hidden_nx/lib/*.so > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
-          name: hidden-nx-loader-probe
+          name: ${{ matrix.stage == 'constructor' && 'hidden-nx-constructor-probe' || 'hidden-nx-loader-probe' }}
           path: probe-package/
           if-no-files-found: error
           retention-days: 7
