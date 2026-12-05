@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [baseline, candidate, hidden]
+        variant: [baseline, candidate, hidden, exitprobe]
     steps:
       - uses: actions/checkout@v4
       - name: Verify or install Switch dependencies
@@ -69,7 +69,7 @@ jobs:
       - name: Upload NRO
         uses: actions/upload-artifact@v4
         with:
-          name: css-nx-adoption-${{ matrix.variant }}
+          name: ${{ matrix.variant == 'exitprobe' && 'hidden-nx-exit-probe-nro' || format('css-nx-adoption-{0}', matrix.variant) }}
           path: nx-baseline/*.nro
           if-no-files-found: error
           retention-days: 7
