@@ -123,6 +123,81 @@ def dynamic_lookup(symbols, module, context):
                             "Weak unresolved imports are not presumed safe.",
                             "Provider names alone do not prove public visibility or loader behavior."]}
 
+
+def combined_lookup(client, server, manifest, ref):
+    """Compare same-reference final candidates; names are not ABI proof."""
+    from collections import Counter
+    modules = manifest["modules"]
+    host = set(manifest["host_imports"])
+    sides = audit.SIDES
+    reports = {"client": client, "server": server}
+    for side, report in reports.items():
+        if report["status"] != "strict_reference_link_shape_pass_runtime_abi_unverified":
+            raise ValueError(f"{side}: final reference link has not passed")
+        if report["candidate_loader_lookup"]["module"] != sides[side]:
+            raise ValueError(f"{side}: candidate module mismatch")
+        for role in ("engine", "game"):
+            if report[f"reference_{role}_sha256"] != ref[role]["sha256"]:
+                raise ValueError(f"{side}: reference fingerprint mismatch")
+        if report["wrapper_revision"] != manifest["revision"]:
+            raise ValueError(f"{side}: wrapper revision mismatch")
+    for key in ("lookup_context_sha256", "services", "provider_order"):
+        if client[key] != server[key]:
+            raise ValueError(f"candidate reports disagree on {key}")
+    lookups = {sides[s]: r["candidate_loader_lookup"] for s, r in reports.items()}
+    exports = {name: set(row["exports"]) for name, row in lookups.items()}
+    rows, reverse = [], {}
+    for module, lookup in lookups.items():
+        peer = next(n for n in lookups if n != module)
+        for item in lookup["imports"]:
+            name = item["symbol"]
+            choices = set(item["unchanged_owners"])
+            if name in exports[peer]:
+                choices.add(peer)
+            ordered = [n for n in modules if n != module and n in choices]
+            winner = "wrapper_host_table" if name in host else ordered[0] if ordered else None
+            if "@" in name:
+                status = "versioned_import_review"
+            elif item["binding"] not in ("GLOBAL", "WEAK"):
+                status = "binding_review"
+            elif winner is None:
+                status = "missing_weak_review" if item["binding"] == "WEAK" else "missing_strong_review"
+            elif len(ordered) + int(name in host) > 1:
+                status = "multiple_provider_review"
+            else:
+                status = "exact_name_match"
+            if name in audit.CORE_SERVICE_TYPES:
+                if winner != client["services"][name]["module"] or status != "exact_name_match":
+                    raise ValueError(f"{module}: core service ownership conflict: {name}")
+            rows.append({"consumer": module, "symbol": name, "binding": item["binding"],
+                         "status": status, "provisional_winner": winner, "module_owners": ordered})
+        for item in lookup["reverse_imports"]:
+            consumer, name = item["consumer"], item["symbol"]
+            owners = [n for n in modules if n in exports and n != consumer and name in exports[n]]
+            status = ("versioned_reverse_import_review" if "@" in name else
+                      "multiple_provider_review" if len(owners) > 1 else
+                      "exact_name_match" if owners else "missing_reverse_export_review")
+            reverse[(consumer, name)] = {"consumer": consumer, "symbol": name,
+                                        "status": status, "candidate_owners": owners}
+    reverse_rows = [reverse[k] for k in sorted(reverse)]
+    counts = dict(Counter(r["status"] for r in rows + reverse_rows))
+    return {"status": "combined_name_review_runtime_abi_unverified",
+            "reference_engine_sha256": ref["engine"]["sha256"],
+            "reference_game_sha256": ref["game"]["sha256"],
+            "wrapper_revision": manifest["revision"],
+            "counts": counts, "imports": rows, "reverse_imports": reverse_rows,
+            "limitations": ["Only candidate imports and original reverse obligations without unchanged alternatives are evaluated.",
+                            "Versioned symbols require raw loader-name review.",
+                            "Name matches are not visibility, relocation, vtable or ABI proof.",
+                            "Missing or ambiguous non-core names require review before runtime admission."]}
+
+def combine_reports(args):
+    manifest = json.loads((ROOT / "wrapper-symbol-contract.json").read_text())
+    ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
+    result = combined_lookup(json.loads(args.client.read_text()), json.loads(args.server.read_text()), manifest, ref)
+    args.output.write_text(json.dumps(result, indent=2) + "\n")
+    print("Combined candidate lookup review:", json.dumps(result["counts"], sort_keys=True))
+
 def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -156,9 +231,12 @@ def prepare(args, ref=None, manifest=None):
                 raise ValueError(f"provider fingerprint changed: {name}")
             (args.directory / name).write_bytes(data)
     # Private work directory only; never upload the full reference inventory.
-    (args.directory / "lookup-context.json").write_text(json.dumps(lookup_context(engine, game, manifest)))
+    context = json.dumps(lookup_context(engine, game, manifest), sort_keys=True)
+    (args.directory / "lookup-context.json").write_text(context)
     report = {"reference": verification, "reference_engine_sha256": engine["sha256"],
               "reference_game_sha256": game["sha256"], "services": selected,
+              "wrapper_revision": manifest["revision"],
+              "lookup_context_sha256": hashlib.sha256(context.encode()).hexdigest(),
               "provider_order": order, "status": "real_providers_selected_abi_unverified"}
     args.report.write_text(json.dumps(report, indent=2) + "\n")
     args.order.write_text("\n".join(order) + "\n")
@@ -190,7 +268,10 @@ def check_candidate(args, ref=None):
     reloc = set(re.findall(r"\bR_AARCH64_[A-Z0-9_]+\b", read("-rW")))
     if reloc - set(ref["relocation_types"]):
         raise ValueError(f"candidate has unsupported relocations: {sorted(reloc)}")
-    context = json.loads((args.directory / "lookup-context.json").read_text())
+    context_text = (args.directory / "lookup-context.json").read_text()
+    if hashlib.sha256(context_text.encode()).hexdigest() != report["lookup_context_sha256"]:
+        raise ValueError("lookup context fingerprint mismatch")
+    context = json.loads(context_text)
     report["candidate_loader_lookup"] = dynamic_lookup(symbols, args.module, context)
     print("Provisional candidate loader lookup:", json.dumps(report["candidate_loader_lookup"]["import_counts"], sort_keys=True))
     report["candidate_needed"] = needed
@@ -211,11 +292,16 @@ def main():
         p.add_argument("--" + name, required=True, type=pathlib.Path)
     p.add_argument("--readelf", default="readelf")
     p.add_argument("--module", required=True, choices=tuple(audit.SIDES.values()))
+    p = sub.add_parser("combine")
+    for name in ("client", "server", "output"):
+        p.add_argument("--" + name, required=True, type=pathlib.Path)
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args)
-    else:
+    elif args.command == "check":
         check_candidate(args)
+    else:
+        combine_reports(args)
 
 if __name__ == "__main__":
     main()

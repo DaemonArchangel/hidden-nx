@@ -194,3 +194,26 @@ jobs:
             link-diagnostics/*.log
             link-diagnostics/reference-provider-plan.json
           if-no-files-found: error
+
+  combined-reference-review:
+    if: github.event_name == 'workflow_dispatch' && inputs.link_mode == 'strict-reference'
+    needs: [link-audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hidden-link-*-diagnostics
+          path: pair-inputs
+      - name: Compare both same-run final ELF reports
+        run: |
+          python3 tools/nx/android/prepare-core-providers.py combine \
+            --client pair-inputs/hidden-link-client-diagnostics/reference-provider-plan.json \
+            --server pair-inputs/hidden-link-server-diagnostics/reference-provider-plan.json \
+            --output combined-reference-review.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hidden-combined-reference-review
+          path: combined-reference-review.json
+          if-no-files-found: error

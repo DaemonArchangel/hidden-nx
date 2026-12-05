@@ -158,6 +158,41 @@ int CreateInterface(void) {
         assert by_name["missing_fn"]["binding"] == "WEAK"
         assert {r["symbol"]: r["status"] for r in lookup["reverse_imports"]} == {
             "kept_fn": "candidate_export_present", "old_fn": "candidate_export_missing"}
+        # Link the second actual fixture ELF with its own SONAME.
+        server_base = [x.replace("libclient.so", "libserver.so") if isinstance(x, str) else x for x in base]
+        server_candidate = work / "candidate-server.so"
+        server_base[-1] = str(server_candidate)
+        run(*server_base, "-Wl,--no-as-needed", *providers, "-Wl,--as-needed")
+        server_report_path = work / "server-report.json"
+        server_report_path.write_text(json.dumps(report))
+        server_check = types.SimpleNamespace(candidate=server_candidate, report=server_report_path,
+            readelf=a.readelf, directory=args.directory, module="libserver.so")
+        prepare.check_candidate(server_check, reference)
+        server_report = json.loads(server_report_path.read_text())
+        pair = prepare.combined_lookup(report, server_report, manifest, reference)
+        assert pair["counts"] == {"exact_name_match": 8}
+        bad = dict(server_report, lookup_context_sha256="0" * 64)
+        must_fail(lambda: prepare.combined_lookup(report, bad, manifest, reference), "disagree on lookup_context_sha256")
+        import copy
+        client_extra = copy.deepcopy(report)
+        server_extra = copy.deepcopy(server_report)
+        client_lookup = client_extra["candidate_loader_lookup"]
+        server_lookup = server_extra["candidate_loader_lookup"]
+        client_lookup["imports"].extend([
+            {"symbol": "peer_fn", "binding": "GLOBAL", "unchanged_owners": []},
+            {"symbol": "missing_fn", "binding": "WEAK", "unchanged_owners": []},
+            {"symbol": "absent_fn", "binding": "GLOBAL", "unchanged_owners": []}])
+        client_lookup["reverse_imports"].extend([
+            {"consumer": tier0.name, "symbol": "peer_fn"},
+            {"consumer": tier0.name, "symbol": "old_fn"}])
+        server_lookup["exports"].append("peer_fn")
+        pair = prepare.combined_lookup(client_extra, server_extra, manifest, reference)
+        assert pair["counts"] == {"exact_name_match": 10, "missing_weak_review": 1,
+                                  "missing_strong_review": 1, "missing_reverse_export_review": 1}
+        assert next(r for r in pair["imports"] if r["symbol"] == "peer_fn")["provisional_winner"] == "libserver.so"
+        server_lookup["exports"].append("g_pMemAlloc")
+        must_fail(lambda: prepare.combined_lookup(client_extra, server_extra, manifest, reference), "core service ownership conflict")
+        print("Combined real AArch64 fixture ELF reports and negative ownership cases PASS")
         check.candidate = originals[0]
         must_fail(lambda: prepare.check_candidate(check, reference), "candidate must retain")
         print("AArch64 fixture: fingerprint rejection, real ELF inventory, exact provider extraction, strict link and dynamic import verification PASS")
