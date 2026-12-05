@@ -101,16 +101,34 @@ CTextWindow::CTextWindow(IViewPort *pViewPort) : Frame(NULL, PANEL_INFO	)
 	// hide the system buttons
 	SetTitleBarVisible( false );
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MOTD text entry begin\n");
+#endif
 	m_pTextMessage = new TextEntry( this, "TextMessage" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	// No HTML renderer is available on this offline target. Do not construct
+	// the unsupported browser or its navigation/context-menu children.
+	m_pHTMLMessage = NULL;
+	Msg("HNX MOTD plaintext only; label begin\n");
+#else
 	m_pHTMLMessage = new CMOTDHTML( this,"HTMLMessage" );
+#endif
 	m_pTitleLabel  = new Label( this, "MessageTitle", "Message Title" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MOTD button begin\n");
+#endif
 	m_pOK		   = new Button(this, "ok", "#PropertyDialog_OK");
 
 	m_pOK->SetCommand("okay");
 	m_pTextMessage->SetMultiline( true );
 	m_nContentType = TYPE_TEXT;
-
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MOTD reset begin\n");
+#endif
 	Reset();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MOTD constructor PASS\n");
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -130,8 +148,10 @@ void CTextWindow::ApplySchemeSettings( IScheme *pScheme )
 //-----------------------------------------------------------------------------
 CTextWindow::~CTextWindow()
 {
+#if !(defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN))
 	// remove temp file again
 	g_pFullFileSystem->RemoveFile( TEMP_HTML_FILE, "DEFAULT_WRITE_PATH" );
+#endif
 }
 
 void CTextWindow::Reset( void )
@@ -163,6 +183,14 @@ void CTextWindow::ShowText( const char *text )
 
 void CTextWindow::ShowURL( const char *URL, bool bAllowUserToDisable )
 {
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	// Never open external URLs or construct an HTML renderer on this target.
+	(void)URL;
+	(void)bAllowUserToDisable;
+	m_bShownURL = false;
+	ShowText( m_szMessageFallback[0] ? m_szMessageFallback : "HTML content is unavailable in Hidden-NX." );
+	return;
+#else
 	#ifdef _DEBUG
 		Msg( "CTextWindow::ShowURL( %s )\n", URL );
 	#endif
@@ -193,6 +221,7 @@ void CTextWindow::ShowURL( const char *URL, bool bAllowUserToDisable )
 	m_pHTMLMessage->SetVisible( true );
 	m_pHTMLMessage->OpenURL( URL, NULL );
 	m_bShownURL = true;
+#endif
 }
 
 void CTextWindow::ShowIndex( const char *entry )
@@ -225,6 +254,11 @@ void CTextWindow::ShowIndex( const char *entry )
 		return;
 	}
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	// Do not write an HTML temporary file when there is no browser.
+	ShowURL( "" );
+	return;
+#else
 	// data is a HTML, we have to write to a file and then load the file
 	FileHandle_t hFile = g_pFullFileSystem->Open( TEMP_HTML_FILE, "wb", "DEFAULT_WRITE_PATH" );
 
@@ -238,6 +272,7 @@ void CTextWindow::ShowIndex( const char *entry )
 		return; // something went wrong while writing
 
 	ShowFile( TEMP_HTML_FILE );
+#endif
 }
 
 void CTextWindow::ShowFile( const char *filename )

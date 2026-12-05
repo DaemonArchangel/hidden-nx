@@ -72,7 +72,13 @@ protected:
 	virtual void CreateDefaultPanels( void )
 	{
 		BaseClass::CreateDefaultPanels();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX VIEWPORT Hidden-specific panels begin\n");
+#endif
 		CreateHiddenViewportPanels( this );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX VIEWPORT Hidden-specific panels returned\n");
+#endif
 	}
 #endif
 };
@@ -119,8 +125,17 @@ IViewPortPanel* CHudViewport::CreatePanelByName( const char *szPanelName )
 //-----------------------------------------------------------------------------
 ClientModeHL2MPNormal::ClientModeHL2MPNormal()
 {
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MODE viewport construction begin\n");
+#endif
 	m_pViewport = new CHudViewport();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MODE viewport construction PASS; start begin\n");
+#endif
 	m_pViewport->Start( gameuifuncs, gameeventmanager );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX MODE viewport start PASS\n");
+#endif
 }
 
 

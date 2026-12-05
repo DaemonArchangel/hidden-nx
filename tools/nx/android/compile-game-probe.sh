@@ -702,15 +702,8 @@ def implementation(text, once):
         old = "bool HTML::" + name + "()\n{"
         text = once(old, old + "\n#if defined(__ANDROID__) && defined(__aarch64__)\n\treturn false;\n#endif", text)
     return text
-def motd(text, once):
-    old = "\tif ( ( bAllowUserToDisable && cl_disablehtmlmotd.GetBool() ) || !mode->IsHTMLInfoPanelAllowed() )"
-    new = "\tif ( ( bAllowUserToDisable && cl_disablehtmlmotd.GetBool() ) || !mode->IsHTMLInfoPanelAllowed()\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t\t|| !m_pHTMLMessage->SteamHTMLSurface()\n#endif\n\t)"
-    text = once(old, new, text)
-    old = "\t\t// User has disabled HTML TextWindows. Show the fallback as text only."
-    return once(old, old + "\n#if defined(__ANDROID__) && defined(__aarch64__)\n\t\tm_pHTMLMessage->SetVisible( false );\n\t\tm_bShownURL = false;\n\t\tShowText( \"HTML content is unavailable in Hidden-NX.\" );\n#endif", text)
 patch("public/vgui_controls/HTML.h", header)
 patch("vgui2/vgui_controls/HTML.cpp", implementation)
-patch("game/client/game_controls/vguitextwindow.cpp", motd)
 PY
 # Apply only support-library fixes; all modified SDK sources are restored.
 if [[ "$coverage" == support ]]; then

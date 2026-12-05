@@ -236,12 +236,42 @@ void CBaseViewport::OnScreenSizeChanged(int iOldWide, int iOldTall)
 void CBaseViewport::CreateDefaultPanels( void )
 {
 #ifndef _XBOX
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_SCOREBOARD begin\n");
+#endif
 	AddNewPanel( CreatePanelByName( PANEL_SCOREBOARD ), "PANEL_SCOREBOARD" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_SCOREBOARD returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_INFO begin\n");
+#endif
 	AddNewPanel( CreatePanelByName( PANEL_INFO ), "PANEL_INFO" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_INFO returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_SPECGUI begin\n");
+#endif
 	AddNewPanel( CreatePanelByName( PANEL_SPECGUI ), "PANEL_SPECGUI" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_SPECGUI returned\n");
+#endif
 #if !defined( TF_CLIENT_DLL )
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_SPECMENU begin\n");
+#endif
 	AddNewPanel( CreatePanelByName( PANEL_SPECMENU ), "PANEL_SPECMENU" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_SPECMENU returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_NAV_PROGRESS begin\n");
+#endif
 	AddNewPanel( CreatePanelByName( PANEL_NAV_PROGRESS ), "PANEL_NAV_PROGRESS" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT PANEL_NAV_PROGRESS returned\n");
+#endif
 #endif // !TF_CLIENT_DLL
 #endif // !_XBOX
 }
@@ -551,9 +581,17 @@ void CBaseViewport::Start( IGameUIFuncs *pGameUIFuncs, IGameEventManager2 * pGam
 	m_pBackGround->SetZPos( -20 ); // send it to the back 
 	m_pBackGround->SetVisible( false );
 #endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT default panels begin\n");
+#endif
 	CreateDefaultPanels();
-
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT default panels PASS; event registration begin\n");
+#endif
 	m_GameEventManager->AddListener( this, "game_newmap", false );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX VIEWPORT event registration returned\n");
+#endif
 	
 	m_bInitialized = true;
 }
