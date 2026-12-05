@@ -87,7 +87,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD:game/hidden2013)" = 00b2025481d6614cf0c79feb8f9f8b2d05b19b44
+          # Checkout uses a temporary HOME for its safe.directory config; the
+          # container shell has a different HOME. Trust only this checkout.
+          git_repo=(git -c "safe.directory=$GITHUB_WORKSPACE" -C "$GITHUB_WORKSPACE")
+          test "$("${git_repo[@]}" rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$("${git_repo[@]}" rev-parse HEAD:game/hidden2013)" = 00b2025481d6614cf0c79feb8f9f8b2d05b19b44
           mkdir -p boot-package/switch/hidden_nx/lib
           cp nx-baseline/hidden_nx.nro boot-package/switch/hidden_nx/
           cp tested-game-pair/switch/hidden_nx/lib/lib{client,server}.so boot-package/switch/hidden_nx/lib/
@@ -96,7 +100,13 @@ jobs:
             5600cdc0e01d7fe2e51cda19bc971b9f19749eca2666c7d612fa6cf2998dc0f2 lib/libclient.so \
             e8ae68329dbc71163d9b6c1fec4fcafbec4335e33cfa7c1625048e3769c86a27 lib/libserver.so | sha256sum -c -
           cd ../../..
-          git archive HEAD game/hidden2013 | tar -x --strip-components=1 -C boot-package/switch/hidden_nx
+          "${git_repo[@]}" archive HEAD game/hidden2013 | tar -x --strip-components=1 -C boot-package/switch/hidden_nx
+          "${git_repo[@]}" ls-tree -r --name-only HEAD game/hidden2013 | sed 's|^game/||' | LC_ALL=C sort > expected-content.txt
+          (cd boot-package/switch/hidden_nx && find hidden2013 -type f | LC_ALL=C sort) > staged-content.txt
+          diff -u expected-content.txt staged-content.txt
+          test -s boot-package/switch/hidden_nx/hidden2013/gameinfo.txt
+          test -s boot-package/switch/hidden_nx/hidden2013/steam.inf
+          echo "Boot package tracked content inventory PASS"
           cp tested-game-pair/REQUIRED-ENGINE-MODULES.txt boot-package/
           cp tested-game-pair/BUILD-PROVENANCE.json boot-package/GAME-PROVENANCE.json
           cp tested-game-pair/SOURCE-SDK-LICENSE.txt tested-game-pair/WRAPPER-LICENSE.txt boot-package/
