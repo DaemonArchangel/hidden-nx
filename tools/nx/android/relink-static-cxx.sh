@@ -18,24 +18,27 @@ while IFS= read -r n; do
   args+=("$providers/$n")
 done < "$out/reference-provider-order.txt"
 args+=(-Wl,--as-needed)
-test -s "$out/work/game-with-support.o"
+test -s "$out/work/game-with-support-priority.o"
 test -s "$out/work/lib$side.so"
+# Original shared strict link remains unmodified for comparison.
+python3 "$root/tools/nx/android/verify-init-order.py" --side "$side" --elf "$out/work/lib$side.so" --output "$out/original-init-order.json"
 # Let the pinned clang driver choose its matching libc++/libc++abi static
 # archives. Hide archive exports from other Source modules to avoid accidental
 # cross-module C++ runtime interposition; game-with-support.o is not an archive.
 "$cc" -### -shared -static-libstdc++ -Wl,--exclude-libs,ALL \
   -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none \
   -Wl,-soname,lib"$side".so -o "$work/lib$side.so" \
-  "$out/work/game-with-support.o" "${args[@]}" -lm -ldl -lz -llog \
+  "$out/work/game-with-support-priority.o" "${args[@]}" -lm -ldl -lz -llog \
   > "$out/static-cxx-driver.txt" 2>&1
 if ! "$cc" -shared -static-libstdc++ -Wl,--exclude-libs,ALL \
   -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none \
   -Wl,-soname,lib"$side".so -Wl,-Map,"$out/static-cxx-map.txt" \
-  -o "$work/lib$side.so" "$out/work/game-with-support.o" "${args[@]}" \
+  -o "$work/lib$side.so" "$out/work/game-with-support-priority.o" "${args[@]}" \
   -lm -ldl -lz -llog > "$out/static-cxx-link.log" 2>&1; then
   cat "$out/static-cxx-link.log"
   exit 1
 fi
+python3 "$root/tools/nx/android/verify-init-order.py" --side "$side" --elf "$work/lib$side.so" --output "$out/static-init-order.json" --require-priority
 cp "$out/reference-provider-plan.json" "$out/static-cxx-provider-plan.json"
 python3 "$root/tools/nx/android/prepare-core-providers.py" check \
   --candidate "$work/lib$side.so" --report "$out/static-cxx-provider-plan.json" \

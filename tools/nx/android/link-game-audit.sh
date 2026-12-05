@@ -114,6 +114,39 @@ PY
    sed -n '1,100p' "$out/support-link.log"
    exit 1
  fi
+ # Preserve the original strict link, and create a second support partial link
+ # with only the random translation unit's initialization priority corrected.
+ # The donor archive was validated above; never rewrite the source artifact.
+ if [[ "$mode" == strict-reference && "${HIDDEN_NX_RANDOM_INIT_PRIORITY:-0}" == 1 ]]; then
+   priority="$out/work/random-init-priority"
+   mkdir "$priority"
+   original="$inputs/hidden-support-donor_random-archive/libdonor_random.a"
+   member=vstdlib__random.cpp.o
+   test "$("$bin/llvm-ar" t "$original")" = "$member"
+   "$bin/llvm-ar" p "$original" "$member" > "$priority/original.o"
+   "$bin/llvm-readelf" -SW "$priority/original.o" > "$out/random-init-original-sections.txt"
+   "$bin/llvm-nm" --defined-only "$priority/original.o" > "$out/random-init-original-symbols.txt"
+   grep -Eq '[[:space:]]t[[:space:]]+_GLOBAL__sub_I_random\.cpp$' "$out/random-init-original-symbols.txt"
+   grep -Eq '[[:space:]]\.init_array[[:space:]]+INIT_ARRAY[[:space:]].*[[:space:]]000008[[:space:]]' "$out/random-init-original-sections.txt"
+   "$bin/llvm-objcopy" --rename-section .init_array=.init_array.00101 "$priority/original.o" "$priority/$member"
+   "$bin/llvm-readelf" -SW "$priority/$member" > "$out/random-init-priority-sections.txt"
+   grep -Eq '[[:space:]]\.init_array\.00101[[:space:]]+INIT_ARRAY[[:space:]].*[[:space:]]000008[[:space:]]' "$out/random-init-priority-sections.txt"
+   "$bin/llvm-readelf" -rW "$priority/$member" > "$out/random-init-priority-relocations.txt"
+   "$bin/llvm-ar" rcs "$priority/libdonor_random.a" "$priority/$member"
+   sha256sum "$original" "$priority/libdonor_random.a" "$priority/original.o" "$priority/$member" > "$out/random-init-provenance.txt"
+   priority_archives=()
+   for archive in "${archives[@]}"; do
+     if [[ "$archive" == "$original" ]]; then
+       priority_archives+=("$priority/libdonor_random.a")
+     else
+       priority_archives+=("$archive")
+     fi
+   done
+   "$bin/ld.lld" -r --error-limit=0 -Map="$out/support-priority-link-map.txt" -o "$out/work/game-with-support-priority.o" "$out/work/game-relocatable.o" --start-group "${priority_archives[@]}" --end-group > "$out/support-priority-link.log" 2>&1
+   "$bin/llvm-readelf" -SW "$out/work/game-with-support-priority.o" > "$out/support-priority-sections.txt"
+   grep -Eq '[[:space:]]\.init_array\.00101[[:space:]]+INIT_ARRAY[[:space:]]' "$out/support-priority-sections.txt"
+   echo "$side random initializer priority partial link PASS"
+ fi
  "$bin/llvm-nm" --undefined-only "$out/work/game-with-support.o" > "$out/support-unresolved.txt"
  "$bin/llvm-nm" --undefined-only --demangle "$out/work/game-with-support.o" > "$out/support-unresolved-demangled.txt"
  # Expose exact raw import names and binding for metadata-only APK comparison.

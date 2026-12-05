@@ -12,6 +12,8 @@ on:
       - 'tools/nx/android/optional-memfd.inc'
       - 'tools/nx/android/apply-loader-probe.py'
       - 'tools/nx/android/apply-constructor-probe.py'
+      - 'tools/nx/android/verify-init-order.py'
+      - 'tools/nx/android/link-game-audit.sh'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -39,7 +41,8 @@ jobs:
           python3 tools/nx/android/test-verify-coverage-source.py
           python3 -m py_compile tools/nx/android/raw-loader-audit.py tools/nx/android/apply-wide-imports.py
           bash -n tools/nx/android/relink-static-cxx.sh
-          python3 -m py_compile tools/nx/android/apply-loader-probe.py
+          python3 -m py_compile tools/nx/android/apply-loader-probe.py tools/nx/android/apply-constructor-probe.py tools/nx/android/verify-init-order.py
+          bash -n tools/nx/android/link-game-audit.sh
 
   source:
     if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -115,14 +118,16 @@ jobs:
             --game "$RUNNER_TEMP/hidden-reference/game.apk" \
             --report link-diagnostics/reference-inputs.json
           printf 'HIDDEN_NX_ENGINE_APK=%s\nHIDDEN_NX_GAME_APK=%s\n' "$RUNNER_TEMP/hidden-reference/engine.apk" "$RUNNER_TEMP/hidden-reference/game.apk" >> "$GITHUB_ENV"
-      - name: Strict link from original coverage artifacts
-        run: |
-          bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics" strict-reference
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           path: audit-tools
           persist-credentials: false
+      - name: Strict link and isolated initializer-priority partial link
+        env:
+          HIDDEN_NX_RANDOM_INIT_PRIORITY: '1'
+        run: |
+          bash audit-tools/tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics" strict-reference
       - name: Inspect raw relocation names with current audit tools
         run: |
           python3 audit-tools/tools/nx/android/raw-loader-audit.py inspect \
@@ -166,6 +171,8 @@ jobs:
             link-diagnostics/wide-loader-review.json
             link-diagnostics/static-cxx-provider-plan.json
             link-diagnostics/static-cxx-loader-review.json
+            link-diagnostics/original-init-order.json
+            link-diagnostics/static-init-order.json
           if-no-files-found: warn
 
   combined:

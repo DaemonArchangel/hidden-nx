@@ -51,8 +51,9 @@ replace("source/main.c", '''  debugPrintf("PROBE COMPLETE modules=%u missing_gam
   // Keep all executable mappings until process exit, as in donor startup.''')
 replace("source/so_util.c", '''    if (mod->init_array[i])
       mod->init_array[i]();''', '''    if (mod->init_array[i]) {
-      debugPrintf("INIT PROBE ctor begin %s index=%d/%d address=%p\\n",
-                  mod->name, i, mod->num_init, (void *)mod->init_array[i]);
+      debugPrintf("INIT PROBE ctor begin %s index=%d/%d address=%p relative=0x%lx\\n",
+                  mod->name, i, mod->num_init, (void *)mod->init_array[i],
+                  (unsigned long)((uintptr_t)mod->init_array[i] - (uintptr_t)mod->load_virtbase));
       mod->init_array[i]();
       debugPrintf("INIT PROBE ctor PASS %s index=%d\\n", mod->name, i);
     }''')
