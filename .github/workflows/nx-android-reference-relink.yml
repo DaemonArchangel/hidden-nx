@@ -1,0 +1,150 @@
+name: Hidden-NX Android reference relink
+on:
+  push:
+    branches: [nx-android-compat]
+    paths:
+      - '.github/workflows/nx-android-reference-relink.yml'
+      - 'tools/nx/android/verify-coverage-source.py'
+      - 'tools/nx/android/test-verify-coverage-source.py'
+  workflow_run:
+    workflows: ["Hidden-NX Android ARM64 full game object coverage"]
+    types: [completed]
+    branches: [nx-android-compat]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Successful coverage push run ID with unexpired object artifacts'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/nx/android/test-verify-coverage-source.py
+
+  source:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      run_id: ${{ steps.source.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify trusted coverage source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/coverage-source.json"
+          sha="$(python3 tools/nx/android/verify-coverage-source.py "$RUNNER_TEMP/coverage-source.json" --repository "$GITHUB_REPOSITORY" --run-id "$RUN_ID")"
+          printf 'sha=%s\nrun_id=%s\n' "$sha" "$RUN_ID" >> "$GITHUB_OUTPUT"
+          printf 'Verified coverage source: %s (%s)\n' "$RUN_ID" "$sha"
+
+  relink:
+    needs: [source]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [client, server]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - name: Check source revision and required tooling
+        env:
+          EXPECTED_SHA: ${{ needs.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -f tools/nx/android/fetch-reference-inputs.sh
+          bash -n tools/nx/android/link-game-audit.sh
+          bash -n tools/nx/android/fetch-reference-inputs.sh
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.source.outputs.run_id }}
+          pattern: hidden-objects-${{ matrix.side }}-*
+          path: link-inputs
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.source.outputs.run_id }}
+          pattern: hidden-support-*-archive
+          path: link-inputs
+      - name: Select pinned Android NDK
+        run: bash tools/nx/android/select-ndk.sh
+      - name: Fetch and verify authorized references
+        env:
+          ENGINE_REFERENCE_URL: ${{ secrets.HIDDEN_NX_ENGINE_REFERENCE_URL }}
+          GAME_REFERENCE_URL: ${{ secrets.HIDDEN_NX_GAME_REFERENCE_URL }}
+        run: |
+          set -euo pipefail
+          bash tools/nx/android/fetch-reference-inputs.sh "$RUNNER_TEMP/hidden-reference"
+          python3 tools/nx/android/prepare-core-providers.py preflight \
+            --engine "$RUNNER_TEMP/hidden-reference/engine.apk" \
+            --game "$RUNNER_TEMP/hidden-reference/game.apk" \
+            --report reference-inputs.json
+          printf 'HIDDEN_NX_ENGINE_APK=%s\nHIDDEN_NX_GAME_APK=%s\n' "$RUNNER_TEMP/hidden-reference/engine.apk" "$RUNNER_TEMP/hidden-reference/game.apk" >> "$GITHUB_ENV"
+      - name: Strict link from original coverage artifacts
+        run: |
+          bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics" strict-reference
+      - name: Upload diagnostics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-reference-relink-${{ matrix.side }}
+          path: |
+            reference-inputs.json
+            link-diagnostics/*.txt
+            link-diagnostics/*.log
+            link-diagnostics/reference-provider-plan.json
+          if-no-files-found: warn
+
+  combined:
+    needs: [source, relink]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hidden-reference-relink-*
+          path: pair-inputs
+      - name: Combine same-source final ELF reports
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          SOURCE_RUN: ${{ needs.source.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          python3 tools/nx/android/prepare-core-providers.py combine \
+            --client pair-inputs/hidden-reference-relink-client/reference-provider-plan.json \
+            --server pair-inputs/hidden-reference-relink-server/reference-provider-plan.json \
+            --output combined-reference-review.json
+          printf 'Coverage source: %s (%s)\n' "$SOURCE_RUN" "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hidden-reference-relink-combined
+          path: combined-reference-review.json
+          if-no-files-found: error
