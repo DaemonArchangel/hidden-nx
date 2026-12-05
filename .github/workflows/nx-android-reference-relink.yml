@@ -8,6 +8,7 @@ on:
       - 'tools/nx/android/test-verify-coverage-source.py'
       - 'tools/nx/android/raw-loader-audit.py'
       - 'tools/nx/android/apply-wide-imports.py'
+      - 'tools/nx/android/relink-static-cxx.sh'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -34,6 +35,7 @@ jobs:
       - run: |
           python3 tools/nx/android/test-verify-coverage-source.py
           python3 -m py_compile tools/nx/android/raw-loader-audit.py tools/nx/android/apply-wide-imports.py
+          bash -n tools/nx/android/relink-static-cxx.sh
 
   source:
     if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -136,6 +138,9 @@ jobs:
             --manifest candidate-host-imports.json \
             --reference tools/nx/android/apk-reference-contract.json \
             --output link-diagnostics/wide-loader-review.json
+      - name: Compare pinned static Android C++ runtime
+        run: |
+          bash audit-tools/tools/nx/android/relink-static-cxx.sh ${{ matrix.side }} link-diagnostics candidate-host-imports.json
       - name: Upload diagnostics only
         if: always()
         uses: actions/upload-artifact@v4
@@ -148,6 +153,8 @@ jobs:
             link-diagnostics/reference-provider-plan.json
             link-diagnostics/raw-loader-review.json
             link-diagnostics/wide-loader-review.json
+            link-diagnostics/static-cxx-provider-plan.json
+            link-diagnostics/static-cxx-loader-review.json
           if-no-files-found: warn
 
   combined:
@@ -191,6 +198,12 @@ jobs:
             --client pair-inputs/hidden-reference-relink-client/wide-loader-review.json \
             --server pair-inputs/hidden-reference-relink-server/wide-loader-review.json \
             --output wide-combined-review.json
+      - name: Compare static runtime variant raw loader lookup
+        run: |
+          python3 audit-tools/tools/nx/android/raw-loader-audit.py combine \
+            --client pair-inputs/hidden-reference-relink-client/static-cxx-loader-review.json \
+            --server pair-inputs/hidden-reference-relink-server/static-cxx-loader-review.json \
+            --output static-cxx-combined-review.json
       - uses: actions/upload-artifact@v4
         with:
           name: hidden-reference-relink-combined
@@ -198,4 +211,5 @@ jobs:
             combined-reference-review.json
             raw-combined-review.json
             wide-combined-review.json
+            static-cxx-combined-review.json
           if-no-files-found: error
