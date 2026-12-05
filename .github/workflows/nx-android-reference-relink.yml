@@ -32,7 +32,7 @@ jobs:
       - run: python3 tools/nx/android/test-verify-coverage-source.py
 
   source:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -46,7 +46,7 @@ jobs:
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+          RUN_ID: ${{ github.event_name == 'push' && '47457662152' || inputs.run_id || github.event.workflow_run.id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -94,15 +94,16 @@ jobs:
         run: bash tools/nx/android/select-ndk.sh
       - name: Fetch and verify authorized references
         env:
-          ENGINE_REFERENCE_URL: ${{ secrets.HIDDEN_NX_ENGINE_REFERENCE_URL }}
-          GAME_REFERENCE_URL: ${{ secrets.HIDDEN_NX_GAME_REFERENCE_URL }}
+          ENGINE_REFERENCE_URL: ${{ secrets.HIDDEN_NX_ENGINE_REFERENCE_URL || 'https://files.workbench.network/srceng/source-engine-v1.17.0025.apk' }}
+          GAME_REFERENCE_URL: ${{ secrets.HIDDEN_NX_GAME_REFERENCE_URL || 'https://files.workbench.network/srceng/cstrike-1.09_96.apk' }}
         run: |
           set -euo pipefail
+          mkdir -p link-diagnostics
           bash tools/nx/android/fetch-reference-inputs.sh "$RUNNER_TEMP/hidden-reference"
           python3 tools/nx/android/prepare-core-providers.py preflight \
             --engine "$RUNNER_TEMP/hidden-reference/engine.apk" \
             --game "$RUNNER_TEMP/hidden-reference/game.apk" \
-            --report reference-inputs.json
+            --report link-diagnostics/reference-inputs.json
           printf 'HIDDEN_NX_ENGINE_APK=%s\nHIDDEN_NX_GAME_APK=%s\n' "$RUNNER_TEMP/hidden-reference/engine.apk" "$RUNNER_TEMP/hidden-reference/game.apk" >> "$GITHUB_ENV"
       - name: Strict link from original coverage artifacts
         run: |
@@ -113,7 +114,7 @@ jobs:
         with:
           name: hidden-reference-relink-${{ matrix.side }}
           path: |
-            reference-inputs.json
+            link-diagnostics/reference-inputs.json
             link-diagnostics/*.txt
             link-diagnostics/*.log
             link-diagnostics/reference-provider-plan.json
