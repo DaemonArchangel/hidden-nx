@@ -50,11 +50,11 @@ import json, pathlib, re, sys
 out = pathlib.Path(sys.argv[1])
 manifest = json.loads((out / "candidate-host-imports.json").read_text())
 actual = set(re.findall(r"^[0-9a-fA-F]+\s+[TtWw]\s+(\w+)$", (out / "symbols.txt").read_text(), re.M))
-wide = "wcslen wcschr wcsncpy wcscat wcsstr iswspace wcstod wcsncmp wcstol wcstoll towupper towlower wcsncat mbstowcs wcstombs iswalnum iswcntrl iswdigit".split()
+wide = "wcslen wcschr wcsncpy wcscat wcsstr iswspace wcstod wcsncmp wcstol wcstoll towupper towlower wcsncat mbstowcs wcstombs iswalnum iswcntrl iswdigit wmemchr wmemcmp wcstoul wcstoull wcstof wcstold".split()
 missing = set(wide) - actual
 if missing or not set(wide).issubset(manifest["host_imports"]):
     raise SystemExit(f"wide import native symbol verification failed: {sorted(missing)}")
-print("18 native wide-character symbols verified in Switch ELF")
+print("24 native wide-character symbols verified in Switch ELF")
 PY
 fi
 cp "$src/css_nx.nro" "$out/"

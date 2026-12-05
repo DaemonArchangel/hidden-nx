@@ -95,10 +95,17 @@ def inspect(args):
     host = set(manifest["host_imports"])
     def owners(name, consumer, pool):
         return [n for n in manifest["modules"] if n != consumer and n in pool and name in pool[n]["exports"]]
+    policy = manifest.get("optional_weak_null")
+    def optional_null(item):
+        return bool(policy and module in policy["modules"] and
+                    item["name"] == policy["name"] and item["binding"] == 2 and
+                    item["kind"] in (0, 2) and
+                    set(item["relocations"]) == {policy["relocation"]} and
+                    item["nonzero_addends"] == 0)
     rows = []
     for item in candidate["imports"]:
         name = item["name"]
-        rows.append({**item, "host": name in host,
+        rows.append({**item, "host": name in host, "optional_weak_null": optional_null(item),
                      "unchanged_owners": owners(name, module, unchanged),
                      "original_peer_export": name in original[peer]["exports"]})
     # Reverse review covers imports from unchanged modules that formerly
@@ -119,6 +126,7 @@ def inspect(args):
               "reference_engine_sha256": ref["engine"]["sha256"],
               "reference_game_sha256": ref["game"]["sha256"],
               "wrapper_revision": manifest["revision"], "modules": manifest["modules"],
+              "host_manifest_sha256": digest(args.manifest.read_bytes()),
               "imports": rows, "reverse": reverse, "exports": sorted(candidate["exports"])}
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(module, "raw relocated import names:", len(rows), "reverse review rows:", len(reverse))
@@ -127,7 +135,7 @@ def combine(args):
     reports = [json.loads(p.read_text()) for p in (args.client, args.server)]
     if [r["module"] for r in reports] != list(SIDES):
         raise ValueError("wrong candidate roles")
-    for key in ("reference_engine_sha256", "reference_game_sha256", "wrapper_revision", "modules"):
+    for key in ("reference_engine_sha256", "reference_game_sha256", "wrapper_revision", "modules", "host_manifest_sha256"):
         if reports[0][key] != reports[1][key]:
             raise ValueError("inconsistent reports: " + key)
     exports = {r["module"]: set(r["exports"]) for r in reports}
@@ -138,7 +146,8 @@ def combine(args):
         owners = [n for n in order if n in choices]
         winner = "wrapper_host_table" if row["host"] else owners[0] if owners else None
         return {**row, "consumer": consumer, "owners": owners, "winner": winner,
-                "status": ("missing_weak" if row["binding"] == 2 else "missing_strong") if not winner else
+                "status": ("optional_weak_null" if row.get("optional_weak_null") else
+                           "missing_weak" if row["binding"] == 2 else "missing_strong") if not winner else
                           "multiple_names" if len(owners) + int(row["host"]) > 1 else "name_match"}
     rows = [resolve(row, r["module"]) for r in reports for row in r["imports"]]
     reverse = {}
@@ -166,7 +175,7 @@ def combine(args):
         "wrapper_revision": reports[0]["wrapper_revision"],
         "limitations": ["Host table name does not establish nonzero address or correct implementation.",
                         "Raw lookup ignores GNU symbol versions as the wrapper does; ABI not proven.",
-                        "Missing weak relocations are tainted by the pinned loader, not presumed safe.",
+                        "Missing weak relocations are tainted except for the explicit candidate memfd_create null policy.",
                         "Only candidate imports and affected original reverse imports reviewed."]}, indent=2) + "\n")
 
 def main():

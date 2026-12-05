@@ -9,6 +9,7 @@ on:
       - 'tools/nx/android/raw-loader-audit.py'
       - 'tools/nx/android/apply-wide-imports.py'
       - 'tools/nx/android/relink-static-cxx.sh'
+      - 'tools/nx/android/optional-memfd.inc'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
