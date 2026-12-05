@@ -117,42 +117,132 @@ CSpectatorMenu::CSpectatorMenu( IViewPort *pViewPort ) : Frame( NULL, PANEL_SPEC
 
 	SetScheme("ClientScheme");
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU player combo begin\n");
+#endif
 	m_pPlayerList = new ComboBox(this, "playercombo", 10 , false);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU player combo returned\n");
+#endif
 	HFont hFallbackFont = scheme()->GetIScheme( GetScheme() )->GetFont( "DefaultVerySmallFallBack", false );
 	if ( INVALID_FONT != hFallbackFont )
 	{
 		m_pPlayerList->SetUseFallbackFont( true, hFallbackFont );
 	}
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU view combo begin\n");
+#endif
 	m_pViewOptions = new ComboBox(this, "viewcombo", 10 , false );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU view combo returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU settings combo begin\n");
+#endif
 	m_pConfigSettings = new ComboBox(this, "settingscombo", 10 , false );	
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU settings combo returned\n");
+#endif
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU previous button begin\n");
+#endif
 	m_pLeftButton = new CSpecButton( this, "specprev");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU previous button returned\n");
+#endif
 	m_pLeftButton->SetText("3");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU next button begin\n");
+#endif
 	m_pRightButton = new CSpecButton( this, "specnext");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU next button returned\n");
+#endif
 	m_pRightButton->SetText("4");
 
 	m_pPlayerList->SetText("");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU modes text begin\n");
+#endif
 	m_pViewOptions->SetText("#Spec_Modes");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU modes text returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU options text begin\n");
+#endif
 	m_pConfigSettings->SetText("#Spec_Options");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU options text returned\n");
+#endif
 
 	m_pPlayerList->SetOpenDirection( Menu::UP );
 	m_pViewOptions->SetOpenDirection( Menu::UP );
 	m_pConfigSettings->SetOpenDirection( Menu::UP );
 
 	// create view config menu
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU settings menu begin\n");
+#endif
 	CommandMenu * menu = new CommandMenu(m_pConfigSettings, "spectatormenu", gViewPortInterface);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU settings menu returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU settings resource begin\n");
+#endif
 	menu->LoadFromFile( "Resource/spectatormenu.res" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU settings resource returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU attach settings menu begin\n");
+#endif
 	m_pConfigSettings->SetMenu( menu );	// attach menu to combo box
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU attach settings menu returned\n");
+#endif
 
 	// create view mode menu
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU modes menu begin\n");
+#endif
 	menu = new CommandMenu(m_pViewOptions, "spectatormodes", gViewPortInterface);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU modes menu returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU modes resource begin\n");
+#endif
 	menu->LoadFromFile("Resource/spectatormodes.res");
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU modes resource returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU attach modes menu begin\n");
+#endif
 	m_pViewOptions->SetMenu( menu );	// attach menu to combo box
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU attach modes menu returned\n");
+#endif
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU bottom layout begin\n");
+#endif
 	LoadControlSettings( "Resource/UI/BottomSpectator.res" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU bottom layout returned\n");
+#endif
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU event listener begin\n");
+#endif
 	ListenForGameEvent( "spec_target_updated" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX SPECMENU event listener returned\n");
+#endif
 }
 
 void CSpectatorMenu::ApplySchemeSettings(IScheme *pScheme)

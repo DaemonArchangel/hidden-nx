@@ -36,10 +36,24 @@ bool CommandMenu::LoadFromFile( const char * fileName)	// load menu from KeyValu
 {
 	KeyValues * kv = new KeyValues(fileName);
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX COMMANDMENU load %s begin\n", fileName);
+#endif
 	if  ( !kv->LoadFromFile( g_pFullFileSystem, fileName, "GAME" ) )
+	{
+		kv->deleteThis();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX COMMANDMENU load %s unavailable\n", fileName);
+#endif
 		return false;
-
+	}
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX COMMANDMENU load %s parsed\n", fileName);
+#endif
 	bool ret = LoadFromKeyValues( kv );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX COMMANDMENU load %s returned %d\n", fileName, (int)ret);
+#endif
 
 	kv->deleteThis();
 	return ret;
@@ -62,7 +76,15 @@ void CommandMenu::OnMessage(const KeyValues *params, VPANEL fromPanel)
 
 	if ( text[0] )
 	{
-		UIConVarRef convar( g_pVGui->GetVGUIEngine(), text );
+		UIConVarRef convar(
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+			// VGUI_ivgui008 on the pinned Android engine has no GetVGUIEngine.
+			// Use the same client engine factory result, preserving ExecuteClientCmd.
+			engine,
+#else
+			g_pVGui->GetVGUIEngine(),
+#endif
+			text );
 		if ( convar.IsValid() )
 		{
 			// toggle cvar 
@@ -214,7 +236,15 @@ void CommandMenu::UpdateMenu()
 		if ( text[0] )
 		{
 			// set toggle state equal to cvar state
-			UIConVarRef convar( g_pVGui->GetVGUIEngine(), text );
+			UIConVarRef convar(
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+			// VGUI_ivgui008 on the pinned Android engine has no GetVGUIEngine.
+			// Use the same client engine factory result, preserving ExecuteClientCmd.
+			engine,
+#else
+			g_pVGui->GetVGUIEngine(),
+#endif
+			text );
 
 			if ( convar.IsValid() )
 			{
@@ -292,7 +322,13 @@ bool CommandMenu::LoadFromKeyValues( KeyValues * params )
 		subkey = subkey->GetNextKey();
 	}
 	
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX COMMANDMENU update toggles begin\n");
+#endif
 	UpdateMenu();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX COMMANDMENU update toggles returned\n");
+#endif
 
 	return true;
 }

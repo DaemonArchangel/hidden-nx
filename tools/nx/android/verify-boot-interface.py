@@ -67,6 +67,23 @@ def verify_render(hidden, donor, name, macro, version):
         raise ValueError("unexpected ordered virtual declarations: " + name)
     print(name, version, "ordered virtual declarations PASS", len(older))
 
+def verify_ivgui(hidden, donor):
+    def methods(text):
+        start = re.search(r"class IVGui\s*:", text).start()
+        end = text.index("\n};", start) + 3
+        body = re.sub(r"/\*[\s\S]*?\*/|//[^\n]*", "", text[start:end])
+        return re.findall(r"virtual[^;]+;", re.sub(r"\s+", "", body))
+    for text in (hidden, donor):
+        if not re.search(r'#define\s+VGUI_IVGUI_INTERFACE_VERSION\s+"VGUI_ivgui008"', text):
+            raise ValueError("unexpected IVGui interface version")
+    tail = ["virtualIVEngineClient*GetVGUIEngine()=0;",
+            "virtualvoidInvalidateMdlCache()=0;",
+            "virtualuint32GetMdlCacheSerial()=0;"]
+    older, newer = methods(donor), methods(hidden)
+    if len(older) != 25 or newer != older + tail:
+        raise ValueError("unexpected IVGui ordered declaration change")
+    print("IVGui common 25 declarations PASS; Android lacks three desktop tail methods")
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("hidden", type=pathlib.Path)
@@ -75,9 +92,12 @@ if __name__ == "__main__":
     mode.add_argument("--filesystem", action="store_true")
     mode.add_argument("--vgui", action="store_true")
     mode.add_argument("--material", action="store_true")
+    mode.add_argument("--ivgui", action="store_true")
     args = p.parse_args()
     hidden, donor = args.hidden.read_text(), args.donor.read_text()
-    if args.vgui:
+    if args.ivgui:
+        verify_ivgui(hidden, donor)
+    elif args.vgui:
         verify_render(hidden, donor, "IEngineVGui", "VENGINE_VGUI_VERSION", "VEngineVGui001")
     elif args.material:
         verify_render(hidden, donor, "IMaterialSystem", "MATERIAL_SYSTEM_INTERFACE_VERSION", "VMaterialSystem081")
