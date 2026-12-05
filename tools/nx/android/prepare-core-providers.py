@@ -49,6 +49,80 @@ def choose_providers(engine, game, manifest, unresolved, visible):
     order = [n for n in manifest["modules"] if n in {e["module"] for e in selected.values()}]
     return selected, order
 
+
+def lookup_context(engine, game, manifest):
+    # Original game modules are review hints, never actual providers.
+    sides = set(audit.SIDES.values())
+    base = {m["name"]: m for m in engine["libraries"]}
+    originals = {m["name"]: m for m in game["libraries"]}
+    return {"modules": manifest["modules"], "host": manifest["host_imports"],
+            "unchanged": {n: {"exports": base[n]["exports"], "imports": base[n]["imports"]}
+                          for n in manifest["modules"] if n not in sides},
+            "original_exports": {n: originals[n]["exports"] for n in audit.SIDES.values()}}
+
+def dynamic_lookup(symbols, module, context):
+    """Final ELF lookup forecast, not a loader/ABI certificate."""
+    from collections import Counter, defaultdict
+    imports, exported = [], set()
+    for line in symbols.splitlines():
+        fields = line.split()
+        if len(fields) < 8 or not re.fullmatch(r"\d+:", fields[0]):
+            continue
+        _, _, _, kind, binding, visibility, section, name = fields[:8]
+        if section == "UND":
+            imports.append((name, kind, binding))
+        elif binding in ("GLOBAL", "WEAK") and visibility in ("DEFAULT", "PROTECTED"):
+            exported.add(name)
+    host = set(context["host"])
+    providers = defaultdict(list)
+    for n in context["modules"]:
+        if n in context["unchanged"]:
+            for name in context["unchanged"][n]["exports"]:
+                providers[name].append(n)
+    peer = next(n for n in audit.SIDES.values() if n != module)
+    peer_exports = set(context["original_exports"][peer])
+    rows = []
+    for name, kind, binding in sorted(imports):
+        base = name.split("@", 1)[0]
+        choices = [n for n in providers[base] if n != module]
+        winner = "wrapper_host_table" if base in host else choices[0] if choices else None
+        if name != base:
+            status = "versioned_import_review"
+        elif binding not in ("GLOBAL", "WEAK"):
+            status = "binding_review"
+        elif winner == "wrapper_host_table":
+            status = "host_name_match"
+        elif winner:
+            status = "unchanged_module_name_match"
+        elif base in peer_exports:
+            status = "peer_candidate_export_required"
+        else:
+            status = "no_exact_provider"
+        rows.append({"symbol": name, "kind": kind, "binding": binding, "status": status,
+                     "provisional_base_lookup": winner, "unchanged_owners": choices,
+                     "peer_original_export": base in peer_exports})
+    original = set(context["original_exports"][module])
+    reverse = []
+    for consumer in context["modules"]:
+        if consumer not in context["unchanged"]:
+            continue
+        for name in sorted(set(context["unchanged"][consumer]["imports"]) & original):
+            if name in host or any(n != consumer for n in providers[name]):
+                continue
+            status = ("candidate_export_present" if name in exported else
+                      "peer_candidate_export_required" if name in peer_exports else
+                      "candidate_export_missing")
+            if "@" in name:
+                status = "versioned_reverse_import_review"
+            reverse.append({"consumer": consumer, "symbol": name, "status": status})
+    return {"module": module, "import_counts": dict(Counter(r["status"] for r in rows)),
+            "imports": rows, "exports": sorted(exported), "reverse_imports": reverse,
+            "limitations": ["Exact dynamic names are not ABI evidence.",
+                            "Version suffixes shown by readelf require raw loader-name review.",
+                            "The other Hidden candidate is not yet evaluated.",
+                            "Weak unresolved imports are not presumed safe.",
+                            "Provider names alone do not prove public visibility or loader behavior."]}
+
 def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
@@ -81,6 +155,8 @@ def prepare(args, ref=None, manifest=None):
             if hashlib.sha256(data).hexdigest() != expected[name]["sha256"]:
                 raise ValueError(f"provider fingerprint changed: {name}")
             (args.directory / name).write_bytes(data)
+    # Private work directory only; never upload the full reference inventory.
+    (args.directory / "lookup-context.json").write_text(json.dumps(lookup_context(engine, game, manifest)))
     report = {"reference": verification, "reference_engine_sha256": engine["sha256"],
               "reference_game_sha256": game["sha256"], "services": selected,
               "provider_order": order, "status": "real_providers_selected_abi_unverified"}
@@ -95,12 +171,16 @@ def check_candidate(args, ref=None):
         ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
     def read(*flags):
         return subprocess.check_output([args.readelf, *flags, str(args.candidate)], text=True)
-    records = inventory.service_symbols(read("--dyn-syms", "-W"))
+    symbols = read("--dyn-syms", "-W")
+    records = inventory.service_symbols(symbols)
     for symbol in audit.CORE_SERVICE_TYPES:
         exact = records[symbol]
         if len(exact) != 1 or exact[0]["name"] != symbol or exact[0]["section"] != "UND" or exact[0]["binding"] != "GLOBAL":
             raise ValueError(f"{symbol}: candidate must retain one strong dynamic import")
     dynamic = read("-dW")
+    sonames = re.findall(r"\(SONAME\).*?\[(.*?)\]", dynamic)
+    if sonames != [args.module]:
+        raise ValueError("candidate SONAME does not match requested game side")
     needed = re.findall(r"\(NEEDED\).*?\[(.*?)\]", dynamic)
     if not set(report["provider_order"]).issubset(needed):
         raise ValueError("candidate lost required provider DT_NEEDED entries")
@@ -110,6 +190,9 @@ def check_candidate(args, ref=None):
     reloc = set(re.findall(r"\bR_AARCH64_[A-Z0-9_]+\b", read("-rW")))
     if reloc - set(ref["relocation_types"]):
         raise ValueError(f"candidate has unsupported relocations: {sorted(reloc)}")
+    context = json.loads((args.directory / "lookup-context.json").read_text())
+    report["candidate_loader_lookup"] = dynamic_lookup(symbols, args.module, context)
+    print("Provisional candidate loader lookup:", json.dumps(report["candidate_loader_lookup"]["import_counts"], sort_keys=True))
     report["candidate_needed"] = needed
     report["candidate_relocation_types"] = sorted(reloc)
     report["status"] = "strict_reference_link_shape_pass_runtime_abi_unverified"
@@ -124,9 +207,10 @@ def main():
         p.add_argument("--" + name, required=True, type=pathlib.Path)
     p.add_argument("--readelf", default="readelf")
     p = sub.add_parser("check")
-    for name in ("candidate", "report"):
+    for name in ("candidate", "report", "directory"):
         p.add_argument("--" + name, required=True, type=pathlib.Path)
     p.add_argument("--readelf", default="readelf")
+    p.add_argument("--module", required=True, choices=tuple(audit.SIDES.values()))
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args)

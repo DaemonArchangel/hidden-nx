@@ -298,3 +298,6 @@ Run the full game object coverage workflow manually with `link_mode: strict-refe
 
 
 The regular link audit also runs `test-reference-link-elf.py`: isolated NDK-built AArch64 fixtures exercise fingerprint rejection, real ELF inventory/extraction, strict link failure/success and postlink metadata checks. Test-only contracts are injected inside Python, not exposed by the production CLI. No fixture binary is used for game linkage or uploaded. Actual reference linkage still requires the two authorized reference APKs.
+
+
+Strict-reference postlink diagnostics now inventory final dynamic imports and visible exports, forecast host-first/unchanged-module lookup in wrapper order, flag weak/missing/versioned and peer-candidate-only cases, and report reverse obligations on the replaced game module. The full reference inventory stays in the private work directory. Advisory metadata, not a loader closure gate: both candidates and version/visibility/ABI review are still required before runtime admission. Candidate SONAME must match the requested side.

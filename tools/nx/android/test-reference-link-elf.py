@@ -118,12 +118,46 @@ int CreateInterface(void) {
         assert failure.returncode != 0 and "undefined symbol" in failure.stderr
         providers = [str(args.directory / n) for n in order]
         run(*base, "-Wl,--no-as-needed", *providers, "-Wl,--as-needed")
-        check = types.SimpleNamespace(candidate=candidate, report=args.report, readelf=a.readelf)
+        check = types.SimpleNamespace(candidate=candidate, report=args.report, readelf=a.readelf,
+                                      directory=args.directory, module="libclient.so")
         prepare.check_candidate(check, reference)
         report = json.loads(args.report.read_text())
         assert report["status"] == "strict_reference_link_shape_pass_runtime_abi_unverified"
         assert set(order).issubset(report["candidate_needed"])
         assert set(report["candidate_relocation_types"]).issubset(reference["relocation_types"])
+        lookup = report["candidate_loader_lookup"]
+        assert lookup["module"] == "libclient.so"
+        assert lookup["import_counts"] == {"unchanged_module_name_match": 4}
+        assert "CreateInterface" in lookup["exports"]
+        assert all(r["provisional_base_lookup"] in order for r in lookup["imports"])
+        check.module = "libserver.so"
+        must_fail(lambda: prepare.check_candidate(check, reference), "does not match requested game side")
+        check.module = "libclient.so"
+        context = {"modules": ["engine.so", "other.so", "libclient.so", "libserver.so"],
+                   "host": ["host_fn"],
+                   "unchanged": {"engine.so": {"exports": ["host_fn", "engine_fn"],
+                                              "imports": ["old_fn", "kept_fn"]},
+                                 "other.so": {"exports": ["engine_fn"], "imports": []}},
+                   "original_exports": {"libclient.so": ["old_fn", "kept_fn"],
+                                        "libserver.so": ["peer_fn"]}}
+        synthetic = """
+  1: 00000000 0 FUNC GLOBAL DEFAULT UND host_fn
+  2: 00000000 0 FUNC GLOBAL DEFAULT UND engine_fn
+  3: 00000000 0 FUNC GLOBAL DEFAULT UND engine_fn@VER
+  4: 00000000 0 FUNC GLOBAL DEFAULT UND peer_fn
+  5: 00000000 0 NOTYPE WEAK DEFAULT UND missing_fn
+  6: 00000010 4 FUNC GLOBAL DEFAULT 1 kept_fn
+"""
+        lookup = prepare.dynamic_lookup(synthetic, "libclient.so", context)
+        by_name = {r["symbol"]: r for r in lookup["imports"]}
+        assert by_name["host_fn"]["provisional_base_lookup"] == "wrapper_host_table"
+        assert by_name["engine_fn"]["unchanged_owners"] == ["engine.so", "other.so"]
+        assert by_name["engine_fn@VER"]["status"] == "versioned_import_review"
+        assert by_name["peer_fn"]["status"] == "peer_candidate_export_required"
+        assert by_name["missing_fn"]["status"] == "no_exact_provider"
+        assert by_name["missing_fn"]["binding"] == "WEAK"
+        assert {r["symbol"]: r["status"] for r in lookup["reverse_imports"]} == {
+            "kept_fn": "candidate_export_present", "old_fn": "candidate_export_missing"}
         check.candidate = originals[0]
         must_fail(lambda: prepare.check_candidate(check, reference), "candidate must retain")
         print("AArch64 fixture: fingerprint rejection, real ELF inventory, exact provider extraction, strict link and dynamic import verification PASS")

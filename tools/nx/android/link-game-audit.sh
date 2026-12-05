@@ -165,7 +165,8 @@ PY
  if "$cc" -shared -Wl,--no-undefined,--error-limit=0,--pack-dyn-relocs=none -Wl,-soname,lib"$side".so -o "$out/work/lib$side.so" "$out/work/game-with-support.o" "${provider_args[@]}" -lm -ldl -lz -llog > "$out/shared-link.log" 2>&1; then
    if [[ "$mode" == strict-reference ]]; then
      python3 "$root/tools/nx/android/prepare-core-providers.py" check \
-       --candidate "$out/work/lib$side.so" --report "$out/reference-provider-plan.json"
+       --candidate "$out/work/lib$side.so" --report "$out/reference-provider-plan.json" \
+       --directory "$out/work/reference-providers" --module "lib$side.so"
    fi
    echo "shared-link PASS (ABI/runtime unverified)" | tee -a "$out/link-summary.txt"
    "$bin/llvm-readelf" -h -d -r -W "$out/work/lib$side.so" > "$out/shared-elf.txt"
