@@ -6,6 +6,7 @@ on:
       - '.github/workflows/nx-android-reference-relink.yml'
       - 'tools/nx/android/verify-coverage-source.py'
       - 'tools/nx/android/test-verify-coverage-source.py'
+      - 'tools/nx/android/raw-loader-audit.py'
   workflow_run:
     workflows: ["Hidden-NX Android ARM64 full game object coverage"]
     types: [completed]
@@ -29,7 +30,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 tools/nx/android/test-verify-coverage-source.py
+      - run: |
+          python3 tools/nx/android/test-verify-coverage-source.py
+          python3 -m py_compile tools/nx/android/raw-loader-audit.py
 
   source:
     if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[reference-relink-47457662152]')) || github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && vars.HIDDEN_NX_AUTO_REFERENCE_RELINK == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
@@ -108,6 +111,20 @@ jobs:
       - name: Strict link from original coverage artifacts
         run: |
           bash tools/nx/android/link-game-audit.sh ${{ matrix.side }} "$GITHUB_WORKSPACE/link-inputs" "$GITHUB_WORKSPACE/link-diagnostics" strict-reference
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: audit-tools
+          persist-credentials: false
+      - name: Inspect raw relocation names with current audit tools
+        run: |
+          python3 audit-tools/tools/nx/android/raw-loader-audit.py inspect \
+            --engine "$HIDDEN_NX_ENGINE_APK" --game "$HIDDEN_NX_GAME_APK" \
+            --candidate link-diagnostics/work/lib${{ matrix.side }}.so \
+            --module lib${{ matrix.side }}.so \
+            --manifest tools/nx/android/wrapper-symbol-contract.json \
+            --reference tools/nx/android/apk-reference-contract.json \
+            --output link-diagnostics/raw-loader-review.json
       - name: Upload diagnostics only
         if: always()
         uses: actions/upload-artifact@v4
@@ -118,6 +135,7 @@ jobs:
             link-diagnostics/*.txt
             link-diagnostics/*.log
             link-diagnostics/reference-provider-plan.json
+            link-diagnostics/raw-loader-review.json
           if-no-files-found: warn
 
   combined:
@@ -133,6 +151,11 @@ jobs:
         with:
           pattern: hidden-reference-relink-*
           path: pair-inputs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: audit-tools
+          persist-credentials: false
       - name: Combine same-source final ELF reports
         env:
           SOURCE_SHA: ${{ needs.source.outputs.sha }}
@@ -144,8 +167,16 @@ jobs:
             --server pair-inputs/hidden-reference-relink-server/reference-provider-plan.json \
             --output combined-reference-review.json
           printf 'Coverage source: %s (%s)\n' "$SOURCE_RUN" "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Combine actual raw relocation lookups
+        run: |
+          python3 audit-tools/tools/nx/android/raw-loader-audit.py combine \
+            --client pair-inputs/hidden-reference-relink-client/raw-loader-review.json \
+            --server pair-inputs/hidden-reference-relink-server/raw-loader-review.json \
+            --output raw-combined-review.json
       - uses: actions/upload-artifact@v4
         with:
           name: hidden-reference-relink-combined
-          path: combined-reference-review.json
+          path: |
+            combined-reference-review.json
+            raw-combined-review.json
           if-no-files-found: error
