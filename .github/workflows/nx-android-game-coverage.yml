@@ -12,6 +12,7 @@ on:
       - 'tools/nx/android/known-link-blockers.json'
       - 'tools/nx/android/inventory-apks.py'
       - 'tools/nx/android/prepare-core-providers.py'
+      - 'tools/nx/android/fetch-reference-inputs.sh'
       - 'tools/nx/android/test-reference-link-elf.py'
       - 'tools/nx/android/compare-apk-abi.py'
       - 'tools/nx/android/test-compare-apk-abi.py'
@@ -26,17 +27,48 @@ on:
   workflow_dispatch:
     inputs:
       link_mode:
-        description: 'Strict-reference uses authorized pinned APK providers; strict is standalone; regression checks dependency debt'
+        description: 'reference-preflight checks authorized APKs only; strict-reference links; strict is standalone; regression checks dependency debt'
         required: true
         type: choice
-        options: [strict, strict-reference, regression]
+        options: [strict, strict-reference, reference-preflight, regression]
         default: strict
 permissions:
   contents: read
 jobs:
+  reference-inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate reference fetch script syntax
+        run: bash -n tools/nx/android/fetch-reference-inputs.sh
+      - name: Verify authorized reference inputs before compilation
+        if: github.event_name == 'workflow_dispatch' && (inputs.link_mode == 'strict-reference' || inputs.link_mode == 'reference-preflight')
+        shell: bash
+        env:
+          ENGINE_REFERENCE_URL: ${{ secrets.HIDDEN_NX_ENGINE_REFERENCE_URL }}
+          GAME_REFERENCE_URL: ${{ secrets.HIDDEN_NX_GAME_REFERENCE_URL }}
+        run: |
+          set -euo pipefail
+          bash tools/nx/android/fetch-reference-inputs.sh "$RUNNER_TEMP/hidden-reference"
+          python3 tools/nx/android/prepare-core-providers.py preflight \
+            --engine "$RUNNER_TEMP/hidden-reference/engine.apk" \
+            --game "$RUNNER_TEMP/hidden-reference/game.apk" \
+            --report reference-inputs.json
+      - name: Upload reference shape report only
+        if: github.event_name == 'workflow_dispatch' && (inputs.link_mode == 'strict-reference' || inputs.link_mode == 'reference-preflight')
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidden-reference-inputs
+          path: reference-inputs.json
+          if-no-files-found: error
   support:
+    needs: [reference-inputs]
+    if: github.event_name != 'workflow_dispatch' || inputs.link_mode != 'reference-preflight'
     uses: ./.github/workflows/nx-android-sdk-support.yml
   compile:
+    needs: [reference-inputs]
+    if: github.event_name != 'workflow_dispatch' || inputs.link_mode != 'reference-preflight'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -97,7 +129,7 @@ jobs:
           retention-days: 2
 
   summarize:
-    if: always()
+    if: always() && needs.compile.result != 'skipped'
     needs: [compile]
     runs-on: ubuntu-latest
     steps:
@@ -161,17 +193,7 @@ jobs:
           GAME_REFERENCE_URL: ${{ secrets.HIDDEN_NX_GAME_REFERENCE_URL }}
         run: |
           set -euo pipefail
-          : "${ENGINE_REFERENCE_URL:?configure authorized engine reference URL secret}"
-          : "${GAME_REFERENCE_URL:?configure authorized game reference URL secret}"
-          umask 077
-          mkdir -p "$RUNNER_TEMP/hidden-reference"
-          for role in engine game; do
-            if [[ "$role" == engine ]]; then url="$ENGINE_REFERENCE_URL"; else url="$GAME_REFERENCE_URL"; fi
-            if ! curl --fail --silent --location --proto '=https' --proto-redir '=https' --max-time 300 --max-filesize 1073741824 --output "$RUNNER_TEMP/hidden-reference/$role.apk" "$url"; then
-              echo "Authorized $role reference download failed" >&2
-              exit 1
-            fi
-          done
+          bash tools/nx/android/fetch-reference-inputs.sh "$RUNNER_TEMP/hidden-reference"
           printf 'HIDDEN_NX_ENGINE_APK=%s\nHIDDEN_NX_GAME_APK=%s\n' "$RUNNER_TEMP/hidden-reference/engine.apk" "$RUNNER_TEMP/hidden-reference/game.apk" >> "$GITHUB_ENV"
       - name: Audit real game objects and final link readiness
         shell: bash

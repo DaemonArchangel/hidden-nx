@@ -202,6 +202,35 @@ def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
+def verify_inputs(args, ref, manifest):
+    for role in ("engine", "game"):
+        if digest(getattr(args, role)) != ref[role]["sha256"]:
+            raise ValueError(f"{role}: reference APK fingerprint mismatch")
+    engine = inventory.inspect(args.engine, args.readelf)
+    game = inventory.inspect(args.game, args.readelf)
+    verification = audit.verify_reference(engine, game, manifest, ref)
+    return engine, game, verification
+
+def preflight(args, ref=None, manifest=None):
+    # Expected imports from the locked regression baseline, not actual object
+    # evidence. The later strict link rechecks the real compiled objects.
+    if ref is None:
+        ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
+    if manifest is None:
+        manifest = json.loads((ROOT / "wrapper-symbol-contract.json").read_text())
+    engine, game, verification = verify_inputs(args, ref, manifest)
+    expected = {name: "U" for name in audit.CORE_SERVICE_TYPES}
+    selected, order = choose_providers(engine, game, manifest, expected, set())
+    report = {"status": "reference_inputs_and_core_provider_shapes_pass_link_unverified",
+              "reference": verification, "wrapper_revision": manifest["revision"],
+              "reference_engine_sha256": engine["sha256"],
+              "reference_game_sha256": game["sha256"],
+              "services": selected, "provider_order": order}
+    args.report.write_text(json.dumps(report, indent=2) + "\n")
+    for symbol, evidence in selected.items():
+        print(f"Reference core provider: {symbol} -> {evidence['module']}")
+    print("Reference input fingerprints, layout and provider shape PASS; actual linkage unverified")
+
 def prepare(args, ref=None, manifest=None):
     # Optional contracts are for isolated Python tests only. The CLI always
     # uses the committed reference fingerprints and pinned wrapper manifest.
@@ -209,12 +238,7 @@ def prepare(args, ref=None, manifest=None):
         ref = json.loads((ROOT / "apk-reference-contract.json").read_text())
     if manifest is None:
         manifest = json.loads((ROOT / "wrapper-symbol-contract.json").read_text())
-    for role in ("engine", "game"):
-        if digest(getattr(args, role)) != ref[role]["sha256"]:
-            raise ValueError(f"{role}: reference APK fingerprint mismatch")
-    engine = inventory.inspect(args.engine, args.readelf)
-    game = inventory.inspect(args.game, args.readelf)
-    verification = audit.verify_reference(engine, game, manifest, ref)
+    engine, game, verification = verify_inputs(args, ref, manifest)
     selected, order = choose_providers(engine, game, manifest,
         audit.nm_names(args.unresolved.read_text()), set(args.visible.read_text().splitlines()))
     args.directory.mkdir(parents=True, exist_ok=False)
@@ -292,6 +316,10 @@ def main():
         p.add_argument("--" + name, required=True, type=pathlib.Path)
     p.add_argument("--readelf", default="readelf")
     p.add_argument("--module", required=True, choices=tuple(audit.SIDES.values()))
+    p = sub.add_parser("preflight")
+    for name in ("engine", "game", "report"):
+        p.add_argument("--" + name, required=True, type=pathlib.Path)
+    p.add_argument("--readelf", default="readelf")
     p = sub.add_parser("combine")
     for name in ("client", "server", "output"):
         p.add_argument("--" + name, required=True, type=pathlib.Path)
@@ -300,6 +328,8 @@ def main():
         prepare(args)
     elif args.command == "check":
         check_candidate(args)
+    elif args.command == "preflight":
+        preflight(args)
     else:
         combine_reports(args)
 

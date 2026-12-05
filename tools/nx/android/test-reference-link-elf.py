@@ -105,7 +105,17 @@ int CreateInterface(void) {
         wrong = dict(reference, engine=dict(reference["engine"], sha256="0" * 64))
         must_fail(lambda: prepare.prepare(args, wrong, manifest), "fingerprint mismatch")
         assert not args.directory.exists()
+        preflight_args = types.SimpleNamespace(engine=engine, game=game, readelf=a.readelf,
+                                               report=work / "preflight.json")
+        must_fail(lambda: prepare.preflight(preflight_args, wrong, manifest), "fingerprint mismatch")
+        assert not preflight_args.report.exists()
+        prepare.preflight(preflight_args, reference, manifest)
+        preflight = json.loads(preflight_args.report.read_text())
+        assert preflight["status"] == "reference_inputs_and_core_provider_shapes_pass_link_unverified"
+        assert not args.directory.exists()
         prepare.prepare(args, reference, manifest)
+        assert preflight["services"] == json.loads(args.report.read_text())["services"]
+        assert preflight["provider_order"] == args.order.read_text().splitlines()
         order = args.order.read_text().splitlines()
         assert order == [tier0.name, vstdlib.name]
         for lib in (tier0, vstdlib):
