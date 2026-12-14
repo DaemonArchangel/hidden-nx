@@ -1,8 +1,9 @@
-Hidden-NX first launcher-entry test — experimental, not a release.
+Hidden-NX launcher-entry / spectator-menu boot test — experimental, not a release.
 
 Extract switch/ onto the SD root, merging with /switch/hidden_nx/ from the
-previous successful constructor probe. The two game libraries are the
-exact hardware-tested pair. The package contains only port-built binaries
+previous test. Replace hidden_nx.nro, lib/libclient.so and lib/libserver.so
+together: these are freshly built, same-run candidate modules, not the old
+hardware-tested pair. The package contains only port-built binaries
 and tracked Rebuild files, not third-party engine or legacy content.
 
 Required external data, obtained from your own authorized copies:
@@ -26,11 +27,12 @@ Required external data, obtained from your own authorized copies:
 
 Do not overwrite the two Hidden libraries with donor CS:S libraries.
 Do not replace hidden2013/gameinfo.txt with the old Beta 4b gameinfo.
-Keep config.txt; do not add forced map or console arguments for first boot.
+Keep config.txt; do not add forced map or console arguments for this boot.
 No installer or PC program required. Start with full title override (hold R
 on a game), not Album. Report what appears on screen, debug.log, and any
 Atmosphere crash report. A completed first SDL GL swap is not proof of menu
-or correct rendering. Startup and shutdown remain experimental.
+or correct rendering. Startup and shutdown remain experimental. Check progression beyond PANEL_SPECMENU,
+record the last HNX checkpoint, and report whether the main menu is responsive.
 
 Startup logs all known missing required files/directories (DATA MISSING) before
 refusing to start. Presence checks do not validate every VPK chunk or asset.

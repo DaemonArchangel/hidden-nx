@@ -359,7 +359,12 @@ jobs:
             test "$("${git_repo[@]}" rev-parse HEAD:game/hidden2013)" = 00b2025481d6614cf0c79feb8f9f8b2d05b19b44
             "${git_repo[@]}" archive HEAD game/hidden2013 | tar -x --strip-components=1 -C probe-package/switch/hidden_nx
             cp tools/nx/android/BOOT-TEST.txt probe-package/README.txt
-            printf '\nThis candidate contains newly rebuilt game modules. Replace all three binaries together.\n' >> probe-package/README.txt
+            "${git_repo[@]}" ls-tree -r --name-only HEAD game/hidden2013 | sed 's|^game/||' | LC_ALL=C sort > expected-content.txt
+            (cd probe-package/switch/hidden_nx && find hidden2013 -type f | LC_ALL=C sort) > staged-content.txt
+            diff -u expected-content.txt staged-content.txt
+            test -s probe-package/switch/hidden_nx/hidden2013/gameinfo.txt
+            test -s probe-package/switch/hidden_nx/hidden2013/steam.inf
+            echo "Boot package tracked content inventory PASS"
           fi
           (cd probe-package && sha256sum switch/hidden_nx/hidden_nx.nro switch/hidden_nx/lib/*.so > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
@@ -367,4 +372,4 @@ jobs:
           name: ${{ matrix.stage == 'boot' && 'hidden-nx-boot-test' || matrix.stage == 'constructor' && 'hidden-nx-constructor-probe' || 'hidden-nx-loader-probe' }}
           path: probe-package/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
