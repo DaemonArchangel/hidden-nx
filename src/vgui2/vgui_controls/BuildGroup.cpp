@@ -5,7 +5,7 @@
 // $NoKeywords: $
 //
 //=============================================================================//
- //========= Copyright © 1996-2003, Valve LLC, All rights reserved. ============
+ //========= Copyright Â© 1996-2003, Valve LLC, All rights reserved. ============
 //
 // The copyright to the contents herein is the property of Valve, L.L.C.
 // The contents may be used and/or copied only with the written permission of
@@ -872,8 +872,21 @@ void BuildGroup::PanelAdded(Panel *panel)
 //-----------------------------------------------------------------------------
 // Purpose: loads the control settings from file
 //-----------------------------------------------------------------------------
+#if defined(__ANDROID__) && defined(__aarch64__)
+static bool HiddenNXTraceMenuResource( const char *name )
+{
+	return name && ( !V_stricmp( name, "Resource/UI/Teammenu.res" ) ||
+		!V_stricmp( name, "Resource/UI/Weaponmenu.res" ) ||
+		!V_stricmp( name, "Resource/UI/Radiomenu_marine.res" ) );
+}
+#endif
+
 void BuildGroup::LoadControlSettings(const char *controlResourceName, const char *pathID, KeyValues *pPreloadedKeyValues, KeyValues *pConditions)
 {
+#if defined(__ANDROID__) && defined(__aarch64__)
+	const bool traceMenu = HiddenNXTraceMenuResource( controlResourceName );
+	if ( traceMenu ) Msg("HNX BUILDGROUP load begin %s\n", controlResourceName);
+#endif
 	if ( !controlResourceName || !controlResourceName[ 0 ] )
 	{
 		Warning( "LoadControlSettings failed! Invalid resource filename!\n" );
@@ -994,11 +1007,20 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 		strcpy(m_pResourcePathID, pathID);
 	}
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+	if ( traceMenu ) Msg("HNX BUILDGROUP %s parsed; delete old controls begin\n", controlResourceName);
+#endif
 	// delete any controls not in both files
 	DeleteAllControlsCreatedByControlSettingsFile();
 
+#if defined(__ANDROID__) && defined(__aarch64__)
+	if ( traceMenu ) Msg("HNX BUILDGROUP %s apply begin\n", controlResourceName);
+#endif
 	// loop through the resource data sticking info into controls
 	ApplySettings(rDat);
+#if defined(__ANDROID__) && defined(__aarch64__)
+	if ( traceMenu ) Msg("HNX BUILDGROUP %s apply returned\n", controlResourceName);
+#endif
 
 	if (m_pParentPanel)
 	{
@@ -1245,6 +1267,10 @@ void BuildGroup::ApplySettings( KeyValues *resourceData )
 			continue;
 
 		char const *keyName = controlKeys->GetName();
+#if defined(__ANDROID__) && defined(__aarch64__)
+		const bool traceMenu = HiddenNXTraceMenuResource( m_pResourceName );
+		if ( traceMenu ) Msg("HNX BUILDGROUP control %s type=%s begin\n", keyName, controlKeys->GetString("ControlName"));
+#endif
 
 		// check to see if any buildgroup panels have this name
 		for ( int i = 0; i < _panelDar.Count(); i++ )
@@ -1282,6 +1308,9 @@ void BuildGroup::ApplySettings( KeyValues *resourceData )
 				NewControl( controlKeys );
 			}
 		}
+#if defined(__ANDROID__) && defined(__aarch64__)
+		if ( traceMenu ) Msg("HNX BUILDGROUP control %s returned\n", keyName);
+#endif
 	}
 }
 
@@ -1337,9 +1366,15 @@ Panel *BuildGroup::NewControl( KeyValues *controlKeys, int x, int y)
 	{
 //		Warning( "Creating new control \"%s\" of type \"%s\"\n", controlKeys->GetString( "fieldName" ), controlKeys->GetString( "ControlName" ) );
 		KeyValues *keyVal = new KeyValues("ControlFactory", "ControlName", controlKeys->GetString("ControlName"));
+#if defined(__ANDROID__) && defined(__aarch64__)
+		if ( HiddenNXTraceMenuResource( m_pResourceName ) ) Msg("HNX BUILDGROUP factory begin %s\n", controlKeys->GetName());
+#endif
 		m_pBuildContext->RequestInfo(keyVal);
 		// returns NULL on failure
 		newPanel = (Panel *)keyVal->GetPtr("PanelPtr");
+#if defined(__ANDROID__) && defined(__aarch64__)
+		if ( HiddenNXTraceMenuResource( m_pResourceName ) ) Msg("HNX BUILDGROUP factory returned %p\n", (void *)newPanel);
+#endif
 		keyVal->deleteThis();
 	}
 	else
@@ -1355,7 +1390,13 @@ Panel *BuildGroup::NewControl( KeyValues *controlKeys, int x, int y)
 		newPanel->SetPos(x, y);
 
 		newPanel->SetName(controlKeys->GetName()); // name before applysettings :)
+#if defined(__ANDROID__) && defined(__aarch64__)
+		if ( HiddenNXTraceMenuResource( m_pResourceName ) ) Msg("HNX BUILDGROUP new control settings begin %s\n", controlKeys->GetName());
+#endif
 		newPanel->ApplySettings(controlKeys);
+#if defined(__ANDROID__) && defined(__aarch64__)
+		if ( HiddenNXTraceMenuResource( m_pResourceName ) ) Msg("HNX BUILDGROUP new control settings returned %s\n", controlKeys->GetName());
+#endif
 
 		newPanel->AddActionSignalTarget(m_pParentPanel);
 		newPanel->SetBuildModeEditable(true);

@@ -58,18 +58,37 @@ public:
 		Frame( NULL, pszResName ), m_pViewPort( pViewPort ), m_pszPanelName( pszName ),
 		m_iResX( 0 ), m_iResY( 0 ), m_iResWide( 640 ), m_iResTall( 480 ), m_bCenter( false )
 	{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s frame returned; scheme begin\n", pszName);
+#endif
 		SetScheme( "ClientScheme" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s scheme returned; frame flags begin\n", pszName);
+#endif
 		SetMoveable( false );
 		SetSizeable( false );
 		SetTitleBarVisible( false );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s title bar returned; proportional begin\n", pszName);
+#endif
 		SetProportional( true );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s proportional returned\n", pszName);
+#endif
 
 		// The build group lays out the children but leaves the frame itself at Frame's default size
 		// (a scrap in the corner). Size the frame from its own entry first: children pinned to a
 		// corner (pinCorner) are placed relative to it, and resizing it afterwards would push them
 		// off-screen. PerformLayout keeps it at that size.
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s resource parse begin %s\n", pszName, pszResFile);
+#endif
 		KeyValues *pResource = new KeyValues( pszResFile );
-		if ( pResource->LoadFromFile( g_pFullFileSystem, pszResFile, "GAME" ) )
+		const bool bResourceLoaded = pResource->LoadFromFile( g_pFullFileSystem, pszResFile, "GAME" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s resource parse returned %d\n", pszName, (int)bResourceLoaded);
+#endif
+		if ( bResourceLoaded )
 		{
 			KeyValues *pFrame = pResource->FindKey( pszResName );
 			if ( pFrame )
@@ -82,10 +101,21 @@ public:
 		}
 		pResource->deleteThis();
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s bounds begin %d %d %d %d\n", pszName, m_iResX, m_iResY, m_iResWide, m_iResTall);
+#endif
 		ApplyResBounds();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s bounds returned; controls begin\n", pszName);
+#endif
 		LoadControlSettings( pszResFile );
-
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s controls returned; layout begin\n", pszName);
+#endif
 		InvalidateLayout();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU %s base constructor returned\n", pszName);
+#endif
 	}
 
 	virtual const char *GetName( void ) { return m_pszPanelName; }
@@ -223,6 +253,9 @@ public:
 		m_iClass( -2 ), m_iCharacter( -2 )
 	{
 		m_bCenter = true;
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+		Msg("HNX HIDDENMENU team lookup controls begin\n");
+#endif
 		m_pAssault = FindControl<Button>( "AssaultButton" );
 		m_pSupport = FindControl<Button>( "SupportButton" );
 		m_pPortrait = FindControl<ImagePanel>( "Marine_Pic" );
@@ -234,6 +267,9 @@ public:
 
 		for ( int i = 0; i < HIDDEN_NUM_CHARACTERS; i++ )
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+			Msg("HNX HIDDENMENU team lookup character %d\n", i);
+#endif
 			m_pCharacters[i] = FindControl<Button>( s_Characters[i].pszButton );
 			// Each strike lies over the button with the same number (STRIKE_07 over MEM7BUTTON).
 			m_pStrikes[i] = FindControl<ImagePanel>( VarArgs( "STRIKE_0%c", s_Characters[i].pszButton[3] ) );
@@ -626,9 +662,39 @@ private:
 //-----------------------------------------------------------------------------
 void CreateHiddenViewportPanels( CBaseViewport *pViewport )
 {
-	pViewport->AddNewPanel( new CHiddenTeamMenu( pViewport ), "CHiddenTeamMenu" );
-	pViewport->AddNewPanel( new CHiddenWeaponMenu( pViewport ), "CHiddenWeaponMenu" );
-	pViewport->AddNewPanel( new CHiddenRadioMenu( pViewport ), "CHiddenRadioMenu" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU team allocate begin\n");
+#endif
+	CHiddenTeamMenu *pTeam = new CHiddenTeamMenu( pViewport );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU team allocate returned; register begin\n");
+#endif
+	pViewport->AddNewPanel( pTeam, "CHiddenTeamMenu" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU team register returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU weapon allocate begin\n");
+#endif
+	CHiddenWeaponMenu *pWeapon = new CHiddenWeaponMenu( pViewport );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU weapon allocate returned; register begin\n");
+#endif
+	pViewport->AddNewPanel( pWeapon, "CHiddenWeaponMenu" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU weapon register returned\n");
+#endif
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU radio allocate begin\n");
+#endif
+	CHiddenRadioMenu *pRadio = new CHiddenRadioMenu( pViewport );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU radio allocate returned; register begin\n");
+#endif
+	pViewport->AddNewPanel( pRadio, "CHiddenRadioMenu" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX HIDDENMENU radio register returned\n");
+#endif
 }
 
 CON_COMMAND( classmenu, "Shows the personnel selection menu" )
