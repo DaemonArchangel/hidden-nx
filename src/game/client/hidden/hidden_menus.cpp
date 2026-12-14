@@ -118,6 +118,39 @@ public:
 #endif
 	}
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	// Beta 4b resources describe their own top-level frames using the old
+	// HDN*Menu class names. We already construct those frames and read their
+	// bounds above. Never try to instantiate a duplicate legacy frame.
+	// Also terminate unsuccessful child factory requests here: EditablePanel's
+	// default fallback can forward them through IPanel to a foreign VGUI parent.
+	// Keep all registered child factories (including CSClassImagePanel) local.
+	virtual bool RequestInfo( KeyValues *data )
+	{
+		if ( data && !Q_stricmp( data->GetName(), "ControlFactory" ) )
+		{
+			const char *type = data->GetString( "ControlName", "" );
+			if ( !Q_stricmp( type, "HDNTeamMenu" ) ||
+				!Q_stricmp( type, "HDNWeaponMenu" ) ||
+				!Q_stricmp( type, "HDNRadioMenu" ) )
+			{
+				Msg("HNX HIDDENMENU %s legacy frame metadata %s ignored\n", m_pszPanelName, type);
+				data->SetPtr( "PanelPtr", NULL );
+				return false;
+			}
+
+			Msg("HNX HIDDENMENU %s local factory begin %s\n", m_pszPanelName, type);
+			Panel *pPanel = CreateControlByName( type );
+			data->SetPtr( "PanelPtr", pPanel );
+			Msg("HNX HIDDENMENU %s local factory returned %p\n", m_pszPanelName, (void *)pPanel);
+			if ( !pPanel )
+				Warning("Hidden-NX: unknown local menu control %s in %s\n", type, m_pszPanelName);
+			return pPanel != NULL;
+		}
+		return BaseClass::RequestInfo( data );
+	}
+#endif
+
 	virtual const char *GetName( void ) { return m_pszPanelName; }
 	virtual void SetData( KeyValues *data ) {}
 	virtual void Reset( void ) {}
