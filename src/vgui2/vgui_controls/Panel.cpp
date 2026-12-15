@@ -3884,6 +3884,26 @@ Color Panel::GetFgColor()
 	return _fgColor;
 }
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+// Recursive startup layout runs on the VGUI thread. Scope tracing to immediate
+// scheme reloads, including nested callbacks; ordinary deferred layout stays quiet.
+static int s_nHnxLayoutDepth = 0;
+class CHnxLayoutTraceScope
+{
+public:
+	explicit CHnxLayoutTraceScope( bool active ) : m_bActive( active )
+	{
+		if ( m_bActive ) ++s_nHnxLayoutDepth;
+	}
+	~CHnxLayoutTraceScope()
+	{
+		if ( m_bActive ) --s_nHnxLayoutDepth;
+	}
+private:
+	bool m_bActive;
+};
+#endif
+
 void Panel::InternalPerformLayout()
 {
 	// Don't layout if we're still waiting for our scheme to be applied.
@@ -3894,7 +3914,14 @@ void Panel::InternalPerformLayout()
 	_flags.SetFlag( IN_PERFORM_LAYOUT );
 	// make sure the scheme has been applied
 	_flags.ClearFlag( NEEDS_LAYOUT );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL perform begin ptr=%p\n", (void *)this);
+#endif
 	PerformLayout();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL perform returned ptr=%p\n", (void *)this);
+#endif
+
 	_flags.ClearFlag( IN_PERFORM_LAYOUT );
 }
 
@@ -3905,6 +3932,15 @@ void Panel::PerformLayout()
 
 void Panel::InvalidateLayout( bool layoutNow, bool reloadScheme )
 {
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	CHnxLayoutTraceScope trace( layoutNow && reloadScheme );
+	if ( s_nHnxLayoutDepth )
+	{
+		Msg("HNX PANEL enter depth=%d ptr=%p now=%d reload=%d\n", s_nHnxLayoutDepth, (void *)this, (int)layoutNow, (int)reloadScheme);
+		const char *name = GetName();
+		Msg("HNX PANEL name %s\n", name ? name : "(null)");
+	}
+#endif
 	_flags.SetFlag( NEEDS_LAYOUT );
 	
 	if (reloadScheme)
@@ -3912,22 +3948,57 @@ void Panel::InvalidateLayout( bool layoutNow, bool reloadScheme )
 		// make all our children reload the scheme
 		_flags.SetFlag( NEEDS_SCHEME_UPDATE );
 	
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL children begin ptr=%p\n", (void *)this);
+#endif
 		for (int i = 0; i < GetChildCount(); i++)
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL child lookup begin parent=%p index=%d\n", (void *)this, i);
+#endif
 			vgui::Panel* panel = GetChild(i);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL child lookup returned ptr=%p\n", (void *)panel);
+#endif
+
 			if( panel && !panel->_flags.IsFlagSet( MARKED_FOR_DELETION ) )
 			{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL child recurse begin ptr=%p\n", (void *)panel);
+#endif
 				panel->InvalidateLayout(layoutNow, true);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL child recurse returned ptr=%p\n", (void *)panel);
+#endif
+
 			}
 		}
 		
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL apply begin ptr=%p\n", (void *)this);
+#endif
 		PerformApplySchemeSettings();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL apply returned ptr=%p\n", (void *)this);
+#endif
+
 	}
 	
 	if (layoutNow)
 	{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL internal layout begin ptr=%p\n", (void *)this);
+#endif
 		InternalPerformLayout();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL internal layout returned ptr=%p\n", (void *)this);
+#endif
+
 		Repaint();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL repaint returned ptr=%p\n", (void *)this);
+#endif
+
 	}
 }
 
@@ -4178,22 +4249,51 @@ void Panel::PerformApplySchemeSettings()
 {
 	if ( _flags.IsFlagSet( NEEDS_DEFAULT_SETTINGS_APPLIED ) )
 	{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL defaults begin ptr=%p\n", (void *)this);
+#endif
 		InternalInitDefaultValues( GetAnimMap() );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL defaults returned\n");
+#endif
+
 	}
 
 	if ( _flags.IsFlagSet( NEEDS_SCHEME_UPDATE ) )
 	{
 		VPROF( "ApplySchemeSettings" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL scheme lookup begin ptr=%p\n", (void *)this);
+#endif
 		IScheme *pScheme = scheme()->GetIScheme( GetScheme() );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL scheme lookup returned %p\n", (void *)pScheme);
+#endif
+
 		AssertOnce( pScheme );
 		if ( pScheme ) // this should NEVER be null, but if it is bad things would happen in ApplySchemeSettings...
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL scheme callback begin ptr=%p\n", (void *)this);
+#endif
 			ApplySchemeSettings( pScheme );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL scheme callback returned\n");
+#endif
+
 			//_needsSchemeUpdate = false;	
 
 			ApplyOverridableColors();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL colors returned\n");
+#endif
+
 
 			UpdateSiblingPin();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	if ( s_nHnxLayoutDepth ) Msg("HNX PANEL sibling pin returned\n");
+#endif
+
 		}
 	}
 }
