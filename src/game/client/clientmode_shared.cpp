@@ -319,9 +319,23 @@ void ClientModeShared::ReloadScheme( bool flushLowLevel )
 		KeyValuesSystem()->InvalidateCache();
 	}
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT resource cache clear begin\n");
+#endif
 	BuildGroup::ClearResFileCache();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT resource cache clear returned\n");
+#endif
 
+
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT viewport reload begin\n");
+#endif
 	m_pViewport->ReloadScheme( "resource/ClientScheme.res" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT viewport reload returned\n");
+#endif
+
 }
 
 
@@ -977,22 +991,50 @@ void ClientModeShared::Disable()
 
 void ClientModeShared::Layout()
 {
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT root begin\n");
+#endif
 	vgui::VPANEL pRoot = VGui_GetClientDLLRootPanel();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT root returned %p\n", (void *)pRoot);
+#endif
+
 	int wide, tall;
 
 	// Make the viewport fill the root panel.
 	if( pRoot != 0 )
 	{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT size begin\n");
+#endif
 		vgui::ipanel()->GetSize(pRoot, wide, tall);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT size returned %d %d\n", wide, tall);
+#endif
+
 
 		bool changed = wide != m_nRootSize[ 0 ] || tall != m_nRootSize[ 1 ];
 		m_nRootSize[ 0 ] = wide;
 		m_nRootSize[ 1 ] = tall;
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT bounds begin changed=%d\n", (int)changed);
+#endif
 		m_pViewport->SetBounds(0, 0, wide, tall);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT bounds returned\n");
+#endif
+
 		if ( changed )
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT reload begin\n");
+#endif
 			ReloadScheme(false);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT reload returned\n");
+#endif
+
 		}
 	}
 }

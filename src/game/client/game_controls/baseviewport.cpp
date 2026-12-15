@@ -758,14 +758,36 @@ void CBaseViewport::ReloadScheme(const char *fromFile)
 	if ( fromFile != NULL )
 	{
 		// "resource/ClientScheme.res"
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT scheme load begin %s\n", fromFile);
+#endif
 		vgui::HScheme scheme = vgui::scheme()->LoadSchemeFromFileEx( enginevgui->GetPanel( PANEL_CLIENTDLL ), fromFile, "HudScheme" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT scheme load returned %lu\n", (unsigned long)scheme);
+#endif
+
 
 		SetScheme(scheme);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT viewport scheme returned\n");
+#endif
+
 		SetProportional( true );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT viewport proportional returned\n");
+#endif
+
 		m_pAnimController->SetScheme(scheme);
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT animation scheme returned\n");
+#endif
+
 	}
 
 	// Force a reload
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT animations begin\n");
+#endif
 	if ( LoadHudAnimations() == false )
 	{
 		// Fall back to just the main
@@ -781,18 +803,53 @@ void CBaseViewport::ReloadScheme(const char *fromFile)
 	g_pClientMode->ComputeVguiResConditions( pConditions );
 
 	// reload the .res file from disk
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT base HUD resource begin\n");
+#endif
 	LoadControlSettings( "scripts/HudLayout.res", NULL, NULL, pConditions );
-#ifdef HIDDEN
-	// Beta 4b's layout predates some SDK 2013 HUD elements; ours places them.
-	LoadControlSettings( "scripts/hudlayout_hidden.res", NULL, NULL, pConditions );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT base HUD resource returned\n");
 #endif
 
-	gHUD.RefreshHudTextures();
+#ifdef HIDDEN
+	// Beta 4b's layout predates some SDK 2013 HUD elements; ours places them.
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT Hidden HUD resource begin\n");
+#endif
+	LoadControlSettings( "scripts/hudlayout_hidden.res", NULL, NULL, pConditions );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT Hidden HUD resource returned\n");
+#endif
 
+#endif
+
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT textures begin\n");
+#endif
+	gHUD.RefreshHudTextures();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT textures returned\n");
+#endif
+
+
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT recursive layout begin\n");
+#endif
 	InvalidateLayout( true, true );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT recursive layout returned\n");
+#endif
+
 
 	// reset the hud
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT HUD reset begin\n");
+#endif
 	gHUD.ResetHUD();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT HUD reset returned\n");
+#endif
+
 }
 
 int CBaseViewport::GetDeathMessageStartHeight( void )

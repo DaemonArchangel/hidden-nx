@@ -821,8 +821,19 @@ void CHud::RefreshHudTextures()
 	CUtlDict< CHudTexture *, int >	textureList;
 
 	// check to see if we have sprites for this res; if not, step down
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT texture list base begin\n");
+#endif
 	LoadHudTextures( textureList, "scripts/hud_textures", NULL );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT texture list base returned\n");
+#endif
+
 	LoadHudTextures( textureList, "scripts/mod_textures", NULL );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT texture list mod returned\n");
+#endif
+
 
 	// fix up all the texture icons first
 	int c = textureList.Count();
@@ -844,11 +855,18 @@ void CHud::RefreshHudTextures()
 			icon->rc = tex->rc;
 
 			// Keep existing texture id, but now update texture file and texture coordinates
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT texture update begin %s id=%d\n", icon->szTextureFile, icon->textureId);
+#endif
 			vgui::surface()->DrawSetTextureFile( icon->textureId, icon->szTextureFile, false, false );
 
 			// Get new texture dimensions in case it changed
 			int wide, tall;
 			vgui::surface()->DrawGetTextureSize( icon->textureId, wide, tall );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT texture update returned %d %d\n", wide, tall);
+#endif
+
 
 			// Assign coords
 			icon->texCoords[ 0 ] = (float)(icon->rc.left + 0.5f) / (float)wide;
@@ -859,9 +877,20 @@ void CHud::RefreshHudTextures()
 	}
 
 	FreeHudTextureList( textureList );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT texture list freed\n");
+#endif
+
 
 	// fixup all the font icons
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT font scheme begin\n");
+#endif
 	vgui::HScheme scheme = vgui::scheme()->GetScheme( "ClientScheme" );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT font scheme returned %lu\n", (unsigned long)scheme);
+#endif
+
 	for (int i = m_Icons.First(); m_Icons.IsValidIndex(i); i = m_Icons.Next(i))
 	{
 		CHudTexture *icon = m_Icons[i];
@@ -871,11 +900,18 @@ void CHud::RefreshHudTextures()
 		// Update file
 		if ( icon->bRenderUsingFont )
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT font icon begin %s\n", icon->szTextureFile);
+#endif
 			icon->hFont = vgui::scheme()->GetIScheme(scheme)->GetFont( icon->szTextureFile, true );
 			icon->rc.top = 0;
 			icon->rc.left = 0;
 			icon->rc.right = vgui::surface()->GetCharacterWidth( icon->hFont, icon->cCharacterInFont );
 			icon->rc.bottom = vgui::surface()->GetFontTall( icon->hFont );
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN)
+	Msg("HNX LAYOUT font icon returned\n");
+#endif
+
 		}
 	}
 }
