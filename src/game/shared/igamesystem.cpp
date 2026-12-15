@@ -167,12 +167,19 @@ CUserCmd *IGameSystem::RunCommandUserCmd()
 bool IGameSystem::InitAllSystems()
 {
 	int i;
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+	Msg("HNX GAMESYSTEMS registration begin explicit=%d auto=%p perframe=%p\n",
+		s_GameSystems.Count(), (void *)s_pSystemList, (void *)s_pPerFrameSystemList);
+#endif
 
 	{
 		// first add any auto systems to the end
 		CAutoGameSystem *pSystem = s_pSystemList;
 		while ( pSystem )
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+			Msg("HNX GAMESYSTEMS auto register begin ptr=%p\n", (void *)pSystem);
+#endif
 			if ( s_GameSystems.Find( pSystem ) == s_GameSystems.InvalidIndex() )
 			{
 				Add( pSystem );
@@ -181,6 +188,9 @@ bool IGameSystem::InitAllSystems()
 			{
 				DevWarning( 1, "AutoGameSystem already added to game system list!!!\n" );
 			}
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+			Msg("HNX GAMESYSTEMS auto register returned count=%d\n", s_GameSystems.Count());
+#endif
 			pSystem = pSystem->m_pNext;
 		}
 		s_pSystemList = NULL;
@@ -190,6 +200,9 @@ bool IGameSystem::InitAllSystems()
 		CAutoGameSystemPerFrame *pSystem = s_pPerFrameSystemList;
 		while ( pSystem )
 		{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+			Msg("HNX GAMESYSTEMS perframe register begin ptr=%p\n", (void *)pSystem);
+#endif
 			if ( s_GameSystems.Find( pSystem ) == s_GameSystems.InvalidIndex() )
 			{
 				Add( pSystem );
@@ -199,18 +212,37 @@ bool IGameSystem::InitAllSystems()
 				DevWarning( 1, "AutoGameSystem already added to game system list!!!\n" );
 			}
 
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+			Msg("HNX GAMESYSTEMS perframe register returned count=%d\n", s_GameSystems.Count());
+#endif
 			pSystem = pSystem->m_pNext;
 		}
 		s_pSystemList = NULL;
 	}
 	// Now remember that we are initted so new CAutoGameSystems will add themselves automatically.
 	s_bSystemsInitted = true;
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+	Msg("HNX GAMESYSTEMS registration PASS total=%d perframe=%d\n",
+		s_GameSystems.Count(), s_GameSystemsPerFrame.Count());
+#endif
 
 	for ( i = 0; i < s_GameSystems.Count(); ++i )
 	{
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+		Msg("HNX GAMESYSTEMS index=%d lock begin cache=%p\n", i, (void *)mdlcache);
+#endif
+		{
 		MDLCACHE_CRITICAL_SECTION();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+		Msg("HNX GAMESYSTEMS index=%d lock returned\n", i);
+#endif
 
 		IGameSystem *sys = s_GameSystems[i];
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+		Msg("HNX GAMESYSTEMS index=%d name begin ptr=%p\n", i, (void *)sys);
+		const char *name = sys->Name();
+		Msg("HNX GAMESYSTEMS index=%d init begin name=%s\n", i, name ? name : "(null)");
+#endif
 
 #if defined( _X360 )
 		char sz[128];
@@ -218,6 +250,9 @@ bool IGameSystem::InitAllSystems()
 		XBX_rTimeStampLog( Plat_FloatTime(), sz );
 #endif
 		bool valid = sys->Init();
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+		Msg("HNX GAMESYSTEMS index=%d init returned %d\n", i, (int)valid);
+#endif
 
 #if defined( _X360 )
 		Q_snprintf( sz, sizeof( sz ), "%s->Init():Finish", sys->Name() );
@@ -225,7 +260,17 @@ bool IGameSystem::InitAllSystems()
 #endif
 		if ( !valid )
 			return false;
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+		Msg("HNX GAMESYSTEMS index=%d unlock begin\n", i);
+#endif
+		}
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+		Msg("HNX GAMESYSTEMS index=%d unlock returned\n", i);
+#endif
 	}
+#if defined(__ANDROID__) && defined(__aarch64__) && defined(HIDDEN) && defined(CLIENT_DLL)
+	Msg("HNX GAMESYSTEMS init PASS total=%d\n", s_GameSystems.Count());
+#endif
 
 	return true;
 }
